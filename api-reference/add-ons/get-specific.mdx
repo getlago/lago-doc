@@ -39,21 +39,25 @@ await client.addOns.findAddOn("code");
 ```
 
 ```go Go
-import "fmt"
-import "github.com/getlago/lago-go-client"
+import (
+	"context"
+	"fmt"
+
+	lago "github.com/getlago/lago-go-client"
+)
 
 func main() {
-lagoClient := lago.New().
-    SetApiKey("__YOUR_API_KEY__")
+	lagoClient := lago.New().SetApiKey("__YOUR_API_KEY__")
+	ctx := context.Background()
 
-addOn, err := lagoClient.AddOn().Get("__YOUR_ADDON_CODE__")
-if err != nil {
-    // Error is *lago.Error
-    panic(err)
-}
+	addOn, err := lagoClient.AddOn().Get(ctx, "__YOUR_ADDON_CODE__")
+	if err != nil {
+		// Error is *lago.Error
+		panic(err)
+	}
 
-// addOn is *lago.AddOn
-fmt.Println(addOn)
+	// addOn is *lago.AddOn
+	fmt.Println(addOn)
 }
 ```
 

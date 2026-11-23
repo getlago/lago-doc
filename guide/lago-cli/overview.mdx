@@ -1,10 +1,12 @@
 ---
 title: "Lago CLI: the billing API from your terminal"
-sidebarTitle: "Overview"
-description: "The Lago API from your terminal. One binary, every endpoint, safe defaults."
+sidebarTitle: "Start with the CLI"
+description: "Install the CLI, connect to Lago Cloud, and verify a usage charge from your terminal or coding agent."
 ---
 
-The [Lago CLI](https://github.com/getlago/lago-cli) is generated from the Lago OpenAPI spec. Every endpoint is a command, every API field is a flag. It works with Lago Cloud US, Lago Cloud EU, and self-hosted Lago.
+Start with the [Lago CLI](https://github.com/getlago/lago-cli) to configure billing, inspect data, and verify usage from your terminal or coding agent. It works with managed Lago Cloud US and EU, or self-hosted Lago. No Lago plugin is required.
+
+Commands and flags are generated from the [OpenAPI contract](/guide/lago-open-api) bundled with your CLI release. Use an [SDK or REST API](/developers) in your application at runtime. `lago version` shows which specification your CLI uses.
 
 ## Demo
 
@@ -41,7 +43,9 @@ If `lago version` prints a Docker Compose version, a shell alias named `lago` fr
 
 ## Configure
 
-Get an API key from **Developers > API keys** in the Lago app, then:
+Use an existing Lago Cloud organization, or [request Cloud access](https://getlago.com/book-a-demo). Confirm your region and get an API key from **Developers > API keys** in the Lago app. For the walkthrough below, use a separate test organization or isolated self-hosted instance.
+
+Set `LAGO_API_KEY` in your shell or secret manager without putting it in a prompt or source control, then:
 
 <CodeGroup>
 
@@ -63,17 +67,73 @@ lago init --api-key "$LAGO_API_KEY" --region self-hosted --api-url https://lago.
 
 `lago whoami` shows the profile and the exact host requests go to. `lago doctor` checks configuration, network, and authentication.
 
-## First commands
+## Verify your first usage charge
+
+This walkthrough creates a metric, a zero-base-fee monthly plan, a customer, a subscription, and one event. The illustrative price is **$1 per request**, before taxes. Run it once in an isolated organization with `jq` installed. The `cli_quickstart_*` identifiers must be unused.
+
+<Warning>
+`--mode test` labels the CLI profile; it does not create a sandbox or prevent writes. Creating a subscription can generate an invoice. Confirm the organization with `lago whoami` before proceeding.
+</Warning>
+
+### 1. Check the connection and preview a request
 
 ```bash
-lago billable-metrics create --name Requests --code api_requests --aggregation-type count_agg
-lago customers create --external-id acme_001 --name "Acme Inc." --currency USD
-lago customers get acme_001
-lago customers list --limit 5
-lago customers get acme_001 --output json --query 'customer.email'
+lago whoami --output json
+lago doctor
+lago customers list --limit 5 --output json
+lago billable-metrics create --name "CLI requests" \
+  --code cli_quickstart_requests --aggregation-type count_agg --dry-run
 ```
 
-`lago seed demo` creates a full chain (metric, plan, customer, subscription, event, invoice preview) in one command.
+The dry run shows the request without sending it. The next steps make real writes to your selected test organization.
+
+### 2. Create the metric and plan
+
+Run the following commands in the same shell. Capture the actual metric ID returned by Lago; the plan's charge needs it.
+
+```bash
+metric_id=$(lago billable-metrics create --name "CLI requests" \
+  --code cli_quickstart_requests --aggregation-type count_agg \
+  --output json | jq -er '.billable_metric.lago_id')
+```
+
+Confirm `metric_id` contains a UUID before continuing. The charge's `amount` is in currency units, so `"1"` means $1. The plan's `amount_cents` is zero.
+
+```bash
+lago plans create --name "CLI quickstart" --code cli_quickstart \
+  --interval monthly --amount-cents 0 --amount-currency USD \
+  --pay-in-advance false \
+  --charges "[{\"billable_metric_id\":\"$metric_id\",\"charge_model\":\"standard\",\"pay_in_advance\":false,\"properties\":{\"amount\":\"1\"}}]"
+```
+
+### 3. Create the customer and subscription
+
+```bash
+lago customers create --external-id cli_quickstart_customer \
+  --name "CLI Quickstart" --currency USD
+lago subscriptions create --external-customer-id cli_quickstart_customer \
+  --external-id cli_quickstart_subscription --plan-code cli_quickstart
+```
+
+### 4. Send one event and check usage
+
+Save the original timestamp. Reuse both it and the transaction ID if you retry this event.
+
+```bash
+event_timestamp=$(date +%s)
+lago events send --external-subscription-id cli_quickstart_subscription \
+  --code cli_quickstart_requests --transaction-id cli_quickstart_event \
+  --timestamp "$event_timestamp"
+lago customers current-usage cli_quickstart_customer \
+  --external-subscription-id cli_quickstart_subscription \
+  --apply-taxes false --output json
+```
+
+After event processing completes, the matching entry in `customer_usage.charges_usage` should show `units: "1.0"` (or an equivalent decimal) and `amount_cents: 100`: **1 request × $1 = $1**. If usage is still zero, read it again after processing. Check the metric, subscription, and timestamp if it remains zero.
+
+Retry only the `lago events send` command above in the same shell, keeping the saved timestamp and transaction ID. Read current usage again: the quantity and charge should remain unchanged. Do not recalculate the timestamp for that retry.
+
+This verifies the usage charge, not taxes, credits, payment collection, or the full invoice lifecycle. Continue with [integration testing](/guide/integration-testing) or [build billing with a coding agent](/guide/ai-agents/coding-agents).
 
 ## How it works
 

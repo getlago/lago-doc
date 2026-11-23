@@ -1,12 +1,33 @@
 ---
 title: "AI tools for Lago"
 sidebarTitle: "AI tools"
-description: "Install the Lago plugin in Claude Code or Codex and get access to a Lago organization when you are ready to test."
+description: "Start with the CLI to configure and verify billing with your coding agent. Use OpenAPI for exact schemas; the Lago plugin is optional."
 ---
 
-Use Claude Code or Codex to explore Lago and build a billing integration. The [Lago plugin](https://github.com/getlago/lago-plugin) gives your agent an offline example and implementation guidance. You do not need a Lago account to start. When you are ready to check real usage, [get access to a Lago organization](#connect-to-lago-when-you-are-ready).
+Start with the [Lago CLI](/guide/lago-cli/overview) when your coding agent has terminal access. Use it to configure billing, inspect JSON results, and verify usage. Your application connects to managed Lago Cloud through an SDK or REST API. Self-hosting is optional.
+
+You can inspect public docs and build local application tests without a Lago account. Calling your organization's API requires its API key. Follow the [CLI walkthrough](/guide/lago-cli/overview#verify-your-first-usage-charge) to check an actual usage charge in an isolated organization.
+
+## Start with the CLI and OpenAPI
+
+```bash
+brew install getlago/tap/lago
+lago version
+lago init
+lago whoami --output json
+lago doctor
+lago customers list --limit 5 --output json
+```
+
+`lago init` asks for your region and API key. [Get access to your organization](#connect-to-lago-when-you-are-ready) before connecting. Keep keys out of prompts and source control.
+
+The [complete OpenAPI contract](https://swagger.getlago.com/openapi.yaml) supplies exact fields for requests, generated clients, and agent tools. An agent with HTTP access can call the API directly; the CLI and plugin are optional. Read [how to use OpenAPI](/guide/lago-open-api).
+
+To add billing to your application, follow [Build Lago billing with a coding agent](/guide/ai-agents/coding-agents). It covers repository work, local tests, CLI setup, and a check against Lago.
 
 ## Pick your agent
+
+Optionally install the [Lago plugin](https://github.com/getlago/lago-plugin) for guided examples and implementation instructions. It is not required for the CLI, OpenAPI, or the workflow above.
 
 <Tabs>
   <Tab title="Claude Code">
@@ -31,8 +52,6 @@ Use Claude Code or Codex to explore Lago and build a billing integration. The [L
   </Tab>
 </Tabs>
 
-To add billing to an application, follow [Build Lago billing with a coding agent](/guide/ai-agents/coding-agents). It covers the repository work, local tests, CLI setup, and a check against Lago.
-
 ## Connect to Lago when you are ready
 
 First, get access to the organization you will use:
@@ -47,9 +66,10 @@ Use the [Lago CLI](/guide/lago-cli/overview) or [product MCP server](/guide/ai-a
 
 | Tool | What it gives your agent | Lago API key? |
 | --- | --- | --- |
+| [Lago CLI](/guide/lago-cli/overview) | Terminal commands to inspect, configure, and verify a Lago organization | Yes, for live commands |
+| [OpenAPI contract](https://swagger.getlago.com/openapi.yaml) | Exact schemas for clients, requests, and agent tools | No, to read the contract |
 | [Lago plugin](https://github.com/getlago/lago-plugin) | Guided billing examples and implementation instructions | No, for offline work |
 | [Documentation MCP](https://docs.getlago.com/mcp) | Search of Lago's public docs | No |
-| [Lago CLI](/guide/lago-cli/overview) | Terminal commands to inspect, configure, and verify a Lago organization | Yes, for live commands |
 | [Product MCP](/guide/ai-agents/mcp-server) | Supported tools that access an organization's billing data | Yes |
 | [SDK or REST API](/developers) | Your application's server-side billing integration | Yes |
 
