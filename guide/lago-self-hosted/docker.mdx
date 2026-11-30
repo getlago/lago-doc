@@ -71,6 +71,12 @@ For a bind mount, run `chown -R 65532:65532 <host directory>` on the host.
 
 To control the setup, clone the repository and start the stack yourself:
 
+<Warning>
+Do you upgrade an install that ran without these secrets? Do not run this block
+as it is: new encryption keys make the existing encrypted data unreadable. Read
+[Migration to v1.58.0](/guide/migration/migration-to-v1.58.0) first.
+</Warning>
+
 ```shell
 # Get the code
 git clone https://github.com/getlago/lago.git
@@ -84,8 +90,17 @@ git fetch --tags
 # Get the latest tag and checkout
 git checkout $(git describe --tags --abbrev=0)
 
-# Set up environment configuration
-echo "LAGO_RSA_PRIVATE_KEY=\"`openssl genrsa 2048 | base64 | tr -d '\n'`\"" >> .env
+# Generate the secrets once. A second run keeps the existing values.
+touch .env
+# The file holds secrets: only its owner can read it.
+chmod 600 .env
+# Add a final newline if the file has none: the lines below must not join the last line.
+[ -n "$(tail -c1 .env)" ] && echo >> .env
+grep -q '^LAGO_RSA_PRIVATE_KEY=.' .env || echo "LAGO_RSA_PRIVATE_KEY=\"$(openssl genrsa 2048 | openssl base64 -A)\"" >> .env
+grep -q '^SECRET_KEY_BASE=.' .env || echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
+for key in LAGO_ENCRYPTION_PRIMARY_KEY LAGO_ENCRYPTION_DETERMINISTIC_KEY LAGO_ENCRYPTION_KEY_DERIVATION_SALT; do
+  grep -q "^${key}=." .env || echo "${key}=$(openssl rand -hex 32)" >> .env
+done
 
 source .env
 
@@ -175,9 +190,9 @@ application. You can override them to customize your setup.
 | `LAGO_DISABLE_PDF_GENERATION`         | false                                          | Disable automatic PDF generation for invoices, credit notes, and receipts. As a result, the corresponding download endpoints will be unavailable                                                                                                                   |
 | `LAGO_DISABLE_SIGNUP`                 |                                                | Disable Sign up when running Lago in self-hosted                                                                                                                                                                                                                   |
 | `LAGO_DISABLE_WALLET_REFRESH`         |                                                | Disable automatic refresh of wallet ongoing balance                                                                                                                                                                                                                |
-| `LAGO_ENCRYPTION_DETERMINISTIC_KEY`   | your-encryption-deterministic-key              | Encryption deterministic key used to secure sensitive values stored in the database                                                                                                                                                                                |
-| `LAGO_ENCRYPTION_KEY_DERIVATION_SALT` | your-encryption-derivation-salt                | Encryption key salt used to secure sensitive values stored in the database                                                                                                                                                                                         |
-| `LAGO_ENCRYPTION_PRIMARY_KEY`         | your-encryption-primary-key                    | Encryption primary key used to secure sensitive values stored in the database                                                                                                                                                                                      |
+| `LAGO_ENCRYPTION_DETERMINISTIC_KEY`   | Required, no default                           | Deterministic encryption key. No column uses it today. See [Secrets](#secrets)                                                                                                                                                                                     |
+| `LAGO_ENCRYPTION_KEY_DERIVATION_SALT` | Required, no default                           | Salt that derives the encryption keys. See [Secrets](#secrets)                                                                                                                                                                                                     |
+| `LAGO_ENCRYPTION_PRIMARY_KEY`         | Required, no default                           | Primary key that encrypts sensitive values in the database. See [Secrets](#secrets)                                                                                                                                                                                |
 | `LAGO_EVENTS_MAX_FUTURE_HOURS`        |                                                | Rejects events with a `timestamp` more than this number of hours in the future. Not set: no limit |
 | `LAGO_EVENTS_MAX_PAST_DAYS`           |                                                | Rejects events with a `timestamp` more than this number of days in the past. Not set: no limit |
 | `LAGO_FRONT_URL`                      | [http://localhost](http://localhost)           | URL of the Lago front-end application. Used for CORS configuration and to check the origin of WebSocket connections                                                                                                                                                                                                  |
@@ -219,23 +234,32 @@ application. You can override them to customize your setup.
 | `REDIS_HOST`                          | redis                                          | Host name of the redis server                                                                                                                                                                                                                                      |
 | `REDIS_PASSWORD`                      |                                                | Password of the redis server                                                                                                                                                                                                                                       |
 | `REDIS_PORT`                          | 6379                                           | Port the redis database listens to                                                                                                                                                                                                                                 |
-| `SECRET_KEY_BASE`                     | your-secret-key-base-hex-64                    | Secret key used for session encryption                                                                                                                                                                                                                             |
+| `SECRET_KEY_BASE`                     | Required, no default                           | Signs sessions, login tokens, customer portal links and document links. See [Secrets](#secrets)                                                                                                                                                                    |
 | `SENTRY_DSN_FRONT`                    |                                                | Sentry DSN key for error and performance tracking on Lago front-end                                                                                                                                                                                                |
 | `SENTRY_DSN`                          |                                                | Sentry DSN key for error and performance tracking on Lago back-end                                                                                                                                                                                                 |
 
-<Warning>
-We recommend that you change `POSTGRES_PASSWORD`, `SECRET_KEY_BASE`,
-`LAGO_RSA_PRIVATE_KEY`, `LAGO_ENCRYPTION_PRIMARY_KEY`,
-`LAGO_ENCRYPTION_DETERMINISTIC_KEY` and `LAGO_ENCRYPTION_KEY_DERIVATION_SALT` to
-improve the security of your Lago instance:
+#### Secrets
 
-- `SECRET_KEY_BASE` can be generated using the `openssl rand -hex 64` command.
-- `LAGO_RSA_PRIVATE_KEY` can be generated using the
-  `openssl genrsa 2048 | base64` command.
-- `LAGO_ENCRYPTION_PRIMARY_KEY`, `LAGO_ENCRYPTION_DETERMINISTIC_KEY` and
-  `LAGO_ENCRYPTION_KEY_DERIVATION_SALT` can all be generated using the
-  `cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w 32 | head -n 1` command.
+The backend services need these secrets. The Docker Compose files have no
+default for them, and every `docker compose` command stops with an error if one
+is missing. The install commands in
+[Run the app with advanced Docker commands](#run-the-app-with-advanced-docker-commands)
+generate each secret once and keep it in `.env`.
+
+| Variable                              | If you change it                                                                                                                       |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `SECRET_KEY_BASE`                     | Users log in again. Customer portal and document links that were already sent stop working. No stored data becomes unreadable. |
+| `LAGO_ENCRYPTION_PRIMARY_KEY`         | The data encrypted with the old key becomes unreadable.                                                                                |
+| `LAGO_ENCRYPTION_DETERMINISTIC_KEY`   | Nothing today.                                                                                                                         |
+| `LAGO_ENCRYPTION_KEY_DERIVATION_SALT` | The encrypted data becomes unreadable.                                                                                                 |
+
+<Warning>
+Keep a backup of `.env`. You cannot recover encrypted data without it. To
+upgrade an install that ran without these secrets, follow
+[Migration to v1.58.0](/guide/migration/migration-to-v1.58.0).
 </Warning>
+
+We also recommend that you change `POSTGRES_PASSWORD`.
 
 ### Components
 
