@@ -55,29 +55,33 @@ await client.addOns.updateAddOn("code", {
 ```
 
 ```go Go
-import "fmt"
-import "github.com/getlago/lago-go-client"
+import (
+	"context"
+	"fmt"
+
+	lago "github.com/getlago/lago-go-client"
+)
 
 func main() {
-lagoClient := lago.New().
-    SetApiKey("__YOUR_API_KEY__")
+	lagoClient := lago.New().SetApiKey("__YOUR_API_KEY__")
+	ctx := context.Background()
 
-addOnInput := &lago.AddOnInput{
-        Name:           "Setup Fee",
-        Code:           "setup_fee",
-        AmountCents:    50000,
-        AmountCurrency: lago.USD,
-        Description:    "Implementation fee for new customers.",
-}
+	addOnInput := &lago.AddOnInput{
+		Name:           "Setup Fee",
+		Code:           "setup_fee",
+		AmountCents:    50000,
+		AmountCurrency: lago.USD,
+		Description:    "Implementation fee for new customers.",
+	}
 
-addOn, err := lagoClient.AddOn().Update(addOnInput)
-if err != nil {
-    // Error is *lago.Error
-    panic(err)
-}
+	addOn, err := lagoClient.AddOn().Update(ctx, addOnInput)
+	if err != nil {
+		// Error is *lago.Error
+		panic(err)
+	}
 
-// addOn is *lago.AddOn
-fmt.Println(addOn)
+	// addOn is *lago.AddOn
+	fmt.Println(addOn)
 }
 ```
 
