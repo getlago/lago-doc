@@ -100,7 +100,7 @@ Note that the four main actions described below must be performed by a Salesforc
       <img src="/integrations/data/images/edit-public-access-settings-salesforce.png" alt="Salesforce Public Access Settings with the Enabled Apex Class Access section" />
     </Frame>
   </Step>
-    <Step title="Paste the Webhook URL into Your Lago App" titleSize="h3">
+    <Step title="Paste the webhook URL into your Lago app" titleSize="h3">
       To set up the webhook URL for real-time data syncing between Lago and Salesforce, follow these steps:
       1. Return to your newly created site;
       2. Locate the **Custom URLs** section;
@@ -143,7 +143,7 @@ To establish a connection between your Lago instance and the Salesforce Package,
   - Provide your **Lago API Key** (located in Lago's Developer Section)
   - Enter your Lago **API base URL**. Do not insert the `api/v1` at the end of the URL. By default, the valid URL is `https://api.getlago.com/`. 
   If you want to change the API base URL to another one (e.g., `https://api.eu.getlago.com/` or a custom self-hosted one), please follow option 2.
-  - Enter lago app URL (**Front End Base URL**). By default, the valid URL is `https://app.getlago.com/` (it will be different for self-hosted).
+  - Enter the Lago app URL (**Front End Base URL**). By default, the valid URL is `https://app.getlago.com/` (it will be different for self-hosted).
   - Enter Lago Integration code from Step 1 [`Salesforce integration on Lago`](/integrations/crm/salesforce-crm#create-integration-for-salesforce-on-lago-side)
 4. **"Save and validate"** your connection; and
   - If the **Lago API Key** is valid then only **Start Data Sync** button will be enabled.
@@ -285,22 +285,22 @@ Whenever a credit note is issued for a Lago Invoice, the credit note details wil
 synced in real time with Salesforce, using the `Lago CreditNotes` custom object.
 
 ### Sync plans and add-ons to Salesforce
-Plans and Add-ons are synced to Salesforce when we initially click on **Start Data Sync** from Lago Base Configuration page.
-  - Plans are synced to `Lago Plans` object and `Product2` standard object. We also create a _price book entry_ for all the products in `Standard Price Book` price book
-  - Add-Ons are synced to `Lago Add-Ons` object and `Product2` standard object. We also create a _price book entry_ for all the products in `Standard Price Book` price book.
+Plans and Add-ons are synced to Salesforce when we initially click on **Start Data Sync** from the Lago Base Configuration page.
+  - Plans are synced to `Lago Plans` object and `Product2` standard object. We also create a _price book entry_ for all the products in `Standard Price Book` price book.
+  - Add-ons are synced to `Lago Add-Ons` object and `Product2` standard object. We also create a _price book entry_ for all the products in `Standard Price Book` price book.
   
 
 ### Sync coupons and applied coupons to Salesforce
-Coupons and Applied coupons are synced to Salesforce when we click on **Start Data Sync** from Lago Base Configuration page.
+Coupons and Applied coupons are synced to Salesforce when we click on **Start Data Sync** from the Lago Base Configuration page.
   - Coupons are synced to `Lago Coupons` custom object. All the existing coupons will be available in Salesforce. Please note: we cannot create coupons from Salesforce to Lago, we must create coupons in Lago.
   - Applied coupons are synced to `Lago Applied Coupon` custom object. 
 
 ### Schedule sync from Lago to Salesforce
 We also provide an option to schedule the data sync from Lago to Salesforce.
   - `LagoSyncScheduleable` -- a schedulable class which helps us schedule either all the data or any one of them.
-  - To schedule the sync of any _ONE_ of the object:
+  - To schedule the sync of any _ONE_ of the objects:
     - Create a new instance of class by passing any one of the following string: `CUSTOMER`, `SUBSCRIPTION`, `PLAN`, `ADDON`, `INVOICE`, `CREDITNOTE`
-      - Ex: To sync Plans from lago to Salesforce everyday at 1PM, execute below anonymous code in Anonymous window in Developer Console. ([click here to learn more about CRON expression](https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_scheduler.htm))
+      - Ex: To sync Plans from Lago to Salesforce every day at 1PM, execute below anonymous code in Anonymous window in Developer Console. ([click here to learn more about CRON expression](https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_scheduler.htm))
         ```
         //Create a new instance. Pass 'PLAN' in brackets.
         lago.LagoSyncScheduleable syncPlan = new lago.LagoSyncScheduleable('PLAN');
@@ -311,7 +311,7 @@ We also provide an option to schedule the data sync from Lago to Salesforce.
         ```
   - To schedule the sync of _ALL_ the objects:
     - create a new instance of class by passing `true`
-      - Ex: To sync **all** objects from lago to Salesforce everyday at 1PM, execute below anonymous code in Anonymous window in Developer Console. ([click here to learn more about CRON expression](https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_scheduler.htm))
+      - Ex: To sync **all** objects from Lago to Salesforce every day at 1PM, execute below anonymous code in Anonymous window in Developer Console. ([click here to learn more about CRON expression](https://developer.salesforce.com/docs/atlas.en-us.apexcode.meta/apexcode/apex_scheduler.htm))
         ```
         //Create a new instance. Pass true in brackets.
         lago.LagoSyncScheduleable syncAll = new lago.LagoSyncScheduleable(true);
@@ -394,7 +394,7 @@ This Flow is used to create intermediate records in Lago Objects - `Lago Subscri
 
 #### Flow 2: `Lago Template - Create Subscription in Lago on Subscription Creation/Update`
 
-This Flow is used to create subscriptions in Lago from Salesforce
+This Flow is used to create subscriptions in Lago from Salesforce.
 
 1. Log into your Salesforce instance;
 2. Access the Setup section via the settings gear icon in Salesforce;
@@ -403,7 +403,7 @@ This Flow is used to create subscriptions in Lago from Salesforce
 5. Click 'Save As' to create and save your own version of the template; and
 6. Do not forget to click the `Activate` button to activate your flow.
 
-The default setting triggers plan assignment when `SyncToLago` checkbox is checked. You can customize this flow to suit your specific needs. 
+The default setting triggers plan assignment when the `SyncToLago` checkbox is checked. You can customize this flow to suit your specific needs.
 
 ### Create subscriptions (Lago native UI)
 
@@ -428,7 +428,7 @@ Open any account which has `lago_id` populated. Click the `Lago Subscription` bu
       And after 1 minute another callout will be made to sync Charges.
     </Info>
 
-### Terminate Subscription
+### Terminate a subscription
 
 We can terminate the subscription from Salesforce in Lago only if the subscription is already synced to Lago (status is _active_ or _pending_).
 
@@ -452,7 +452,7 @@ The same flow as we created above to create subscription - is also used to creat
 
 #### Flow 2: `Lago Template - Generate Invoice in Lago On Lago Invoice Field Update`
 
-This Flow is used to create one-off invoice in Lago from Salesforce
+This Flow is used to create a one-off invoice in Lago from Salesforce.
 
 1. Log into your Salesforce instance;
 2. Access the Setup section via the settings gear icon in Salesforce;
@@ -461,7 +461,7 @@ This Flow is used to create one-off invoice in Lago from Salesforce
 5. Click 'Save As' to create and save your own version of the template; and
 6. Do not forget to click the `Activate` button to activate your flow.
 
-The default setting triggers create invoice when `SyncToLago` checkbox is checked. You can customize this flow to suit your specific needs. 
+The default setting triggers invoice creation when the `SyncToLago` checkbox is checked. You can customize this flow to suit your specific needs.
 
 
 ### Create one-off invoice (Lago native UI)
@@ -519,19 +519,19 @@ Then follow these steps to apply a coupon to a customer account:
 
 1. Navigate to the account details page for the customer who will receive the coupon.
 2. Click the "Apply Coupon" action button. A popup dialog opens for the coupon configuration.
-3. Select and Configure the Coupon. The configuration options will vary depending on the type of coupon you're applying:
-  - For Fixed Amount Coupons: Enter the discount amount, select the appropriate currency, Choose the frequency for applied coupon
+3. Select and configure the coupon. The configuration options will vary depending on the type of coupon you're applying:
+  - For Fixed Amount Coupons: enter the discount amount, select the appropriate currency, and choose the frequency for the applied coupon
   <Info>
   If the Lago customer currency is already set in the account, the currency field will be locked to maintain consistency.
   </Info>
     - For recurring frequencies, specify the duration period
 
-  - For Percentage-Based Coupons: Verify or adjust the percentage rate, set the frequency of application
+  - For Percentage-Based Coupons: verify or adjust the percentage rate, and set the frequency of application
     - For recurring frequencies, enter the duration period
 
 
-4. Complete the Application
-  - Click the "Apply Coupon" button to finalize the process. 
+4. Complete the application
+  - Click the "Apply Coupon" button to finalize the process.
   - This action will: 
     - Create an Applied Coupon record in Salesforce
     - Synchronize the coupon with the customer's account in Lago
@@ -544,9 +544,9 @@ Then follow these steps to apply a coupon to a customer account:
 #### Terminating active coupons
 To end a coupon before its expiration date:
 
-1. Access the Coupon Record. Navigate to the Applied Coupon details page for the coupon you wish to terminate.
+1. Access the coupon record. Navigate to the Applied Coupon details page for the coupon you wish to terminate.
 2. Locate the "Terminate Coupon" checkbox in the record.
-3. Confirm Termination: Check the box to initiate the termination process. Upon saving:
+3. Confirm the termination: check the box to initiate the termination process. Upon saving:
   - The coupon status will update from "Active" to "Terminated"
   - The change will synchronize with Lago
   - The customer will no longer receive the discount
