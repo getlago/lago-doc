@@ -1,28 +1,44 @@
 ---
-title: "Lago OpenAPI"
+title: "Use Lago's OpenAPI specification"
+sidebarTitle: "OpenAPI specification"
+description: "Read exact API schemas, generate clients, and build agent tools from Lago's complete OpenAPI contract."
 ---
 
-Using our Open API is a great way to explore and interact with Lago's API documentation.
+The [complete OpenAPI specification](https://swagger.getlago.com/openapi.yaml) describes Lago's API operations, request fields, responses, and authentication. Read or download it without a Lago account. You need an organization's API key to call its authenticated operations.
 
-## Prerequisites
+## Choose the right interface
 
-Before you start using our Open API, here are some important prerequisites and useful links:
+| Task | Start with |
+| --- | --- |
+| Configure billing, inspect data, or verify usage from a terminal or coding agent | [Lago CLI](/guide/lago-cli/overview) |
+| Check exact fields, generate a client, or build API tools for an agent | Complete OpenAPI specification |
+| Integrate billing into your application's server-side code | [Official SDK or REST API](/developers) |
+| Use connected assistant tools | [Product MCP](/guide/ai-agents/mcp-server) |
 
-1. Create a free [Postman](https://postman.com) account;
-2. Use the [Swagger](https://swagger.getlago.com/) for Lago's API documentation;
-3. Open a Lago account to get your API key; and
-4. Check out our public [GitHub repository](https://github.com/getlago/lago-openapi).
+OpenAPI describes the API; the CLI, SDKs, and tools execute requests. An agent with HTTP access can use the API directly. Neither the CLI nor the Lago plugin is a prerequisite for that path.
 
-## Using Lago Open API with Postman
+## Use the contract with an agent or generator
 
-The Swagger used to document Lago's API can be imported directly into Postman. To do so: 
+```bash
+curl -fsSL https://swagger.getlago.com/openapi.yaml -o lago-openapi.yaml
+```
 
-1. **Copy the following link:** [https://swagger.getlago.com/openapi.yaml](https://swagger.getlago.com/openapi.yaml) (this link can also be found on the Swagger's page);
-2. In Postman, under **Import > Link**, paste the URL above;
-3. Click **Continue**;
-4. Click the **Import** button; and
-5. In the menu, under **API**, find the newly created **Lago API documentation**.
+Give the downloaded contract to your coding agent or OpenAPI-compatible generator. Use the relevant operation's request schema, required fields, response schema, and security requirements. Consult the workflow guides for billing behavior and sequencing.
 
-It only takes a few seconds to complete the import. You can then use this API to generate a new collection.
+- Select the API region and organization explicitly. Cloud US uses `https://api.getlago.com/api/v1`; Cloud EU uses `https://api.eu.getlago.com/api/v1`.
+- Keep API keys server-side and outside prompts or generated source files.
+- Pin the contract revision when generating a client or tool, and review contract changes before regenerating. The [OpenAPI repository](https://github.com/getlago/lago-openapi) tracks the source; `lago version` reports the contract bundled with an installed CLI release.
+- Review write requests and test in an isolated organization before changing production billing. A schema describes a request's shape; it does not authorize the operation or confirm the intended amount.
 
-Please don't forget to enter the API key associated with your organization's Lago account to authenticate your API requests.
+The [same-origin OpenAPI profile](/openapi.json) contains representative discovery operations. Use the complete YAML contract above for exhaustive schemas and code generation.
+
+## Explore with Swagger or Postman
+
+Use [Swagger](https://swagger.getlago.com/) to browse operations. To import the contract into Postman:
+
+1. Open **Import** and choose the option to import from a link.
+2. Enter `https://swagger.getlago.com/openapi.yaml` and complete the import.
+3. Generate a collection from the imported API if needed.
+4. Set the API base URL for your region and provide your organization's API key through Postman's secret or environment controls.
+
+Check the destination and request body before executing a write. For a complete billing walkthrough, [start with the CLI](/guide/lago-cli/overview).
