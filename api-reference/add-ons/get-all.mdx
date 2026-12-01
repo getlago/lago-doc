@@ -31,34 +31,37 @@ require 'lago-ruby-client'
 
 client = Lago::Api::Client.new(api_key: '__YOUR_API_KEY__')
 
-client.add_ons.get_all({ per_page: 2, page: 3 })
+client.add_ons.get_all({ per_page: 2, page: 1 })
 ```
 
 ```js Javascript
-await client.addOns.findAllAddOns({ per_page: 2, page: 3 });
+await client.addOns.findAllAddOns({ per_page: 2, page: 1 });
 ```
 
 ```go Go
-import "fmt"
-import "github.com/getlago/lago-go-client"
+import (
+	"context"
+	"fmt"
+
+	lago "github.com/getlago/lago-go-client"
+)
 
 func main() {
-lagoClient := lago.New().
-    SetApiKey("__YOUR_API_KEY__")
+	lagoClient := lago.New().SetApiKey("__YOUR_API_KEY__")
+	ctx := context.Background()
 
-addOnListInput := &lago.AddOnListInput{
-    PerPage: 1,
-    Page: 1,
-}
+	page, perPage := 1, 2
+	addOnResult, err := lagoClient.AddOn().GetList(ctx, &lago.AddOnListInput{
+		Page:    &page,
+		PerPage: &perPage,
+	})
+	if err != nil {
+		// Error is *lago.Error
+		panic(err)
+	}
 
-addOnResult, err := lagoClient.AddOn().GetList(addOnListInput)
-if err != nil {
-    // Error is *lago.Error
-    panic(err)
-}
-
-// addOnResult is *lago.AddOnResult
-fmt.Println(addOnResult)
+	// addOnResult is *lago.AddOnResult
+	fmt.Println(addOnResult)
 }
 ```
 
