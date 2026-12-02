@@ -5,10 +5,9 @@ description:
   automatically when new invoices are generated."
 ---
 
-## Watch the demo video
-<iframe width="100%" height="400" src="https://www.youtube.com/embed/NH8MCMaHeFM" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-
 ## Integration setup
+
+Lago meters usage, prices it and issues the invoice. Stripe collects the payment on your Stripe account, with the payment methods saved there.
 
 To set up the integration with Stripe through the user interface:
 
@@ -56,38 +55,119 @@ Stripe databases.
 
 ### New customer
 
-If the customer does not already exist in Stripe, you can first create them in
-Lago, either via the user interface or [the API](/api-reference/customers/create).
-When adding customer information, you must:
+If the customer does not already exist in Stripe, create them in Lago first.
 
-1. Define Stripe as the **default payment provider**;
-2. Leave the field associated with the **Stripe customer ID** blank;
-3. **Enable** the option to automatically create the customer in Stripe; and
-4. Define payment method options for this customer. Possible values are `card`, `link`, `sepa_debit`, `us_bank_account`, `bacs_debit`, `boleto`, `crypto` or `customer_balance`.
+<Tabs>
+  <Tab title="Dashboard">
+    When adding customer information, you must:
+
+    1. Define Stripe as the **default payment provider**;
+    2. Leave the field associated with the **Stripe customer ID** blank;
+    3. **Enable** the option to automatically create the customer in Stripe; and
+    4. Define payment method options for this customer. Possible values are `card`, `link`, `sepa_debit`, `us_bank_account`, `bacs_debit`, `boleto`, `crypto` or `customer_balance`.
+
+    <Frame caption="Creation of a new customer with Stripe">
+      <img src="/guide/payments/images/stripe-customer-new.png" alt="Customer creation form with Stripe set as the payment provider and the automatic creation option enabled" />
+    </Frame>
+  </Tab>
+  <Tab title="API">
+    Set `sync_with_provider` to `true` and leave out `provider_customer_id` ([learn more](/api-reference/customers/create)).
+
+    ```bash
+    LAGO_URL="https://api.getlago.com"
+    API_KEY="__YOUR_API_KEY__"
+
+    curl --location --request POST "$LAGO_URL/api/v1/customers" \
+      --header "Authorization: Bearer $API_KEY" \
+      --header 'Content-Type: application/json' \
+      --data-raw '{
+        "customer": {
+          "external_id": "5eb02857-a71e-4ea2-bcf9-57d3a41bc6ba",
+          "name": "Acme Inc",
+          "email": "billing@acme.com",
+          "billing_configuration": {
+            "payment_provider": "stripe",
+            "sync_with_provider": true,
+            "provider_payment_methods": ["card"]
+          }
+        }
+      }'
+    ```
+  </Tab>
+</Tabs>
 
 Lago adds the customer to Stripe automatically. Stripe returns the customer ID,
-which Lago stores.
-
-<Frame caption="Creation of a new customer with Stripe">
-  <img src="/guide/payments/images/stripe-customer-new.png" alt="Customer creation form with Stripe set as the payment provider and the automatic creation option enabled" />
-</Frame>
+which Lago stores. Lago then sends the [checkout link](#stripe-checkout-storing-customers-payment-method-information) where your customer saves a payment method.
 
 ### Existing customer
 
-If the customer already exists in Stripe but not in Lago, you should create the
-customer record, either via the user interface or
-[the API](/api-reference/customers/create). When adding customer
-information, you must:
+If the customer already exists in Stripe but not in Lago, create the customer
+record in Lago and link it to the Stripe customer ID.
 
-1. Define Stripe as the **default payment provider**;
-2. Provide the **Stripe customer ID**;
-3. **Disable** the option to automatically create the customer in Stripe; and
-4. Define payment method options for this customer. Possible values are `card`, `link`, `sepa_debit`, `us_bank_account`, `bacs_debit`, `boleto`, `crypto` or `customer_balance`.
+<Tabs>
+  <Tab title="Dashboard">
+    When adding customer information, you must:
 
+    1. Define Stripe as the **default payment provider**;
+    2. Provide the **Stripe customer ID**;
+    3. **Disable** the option to automatically create the customer in Stripe; and
+    4. Define payment method options for this customer. Possible values are `card`, `link`, `sepa_debit`, `us_bank_account`, `bacs_debit`, `boleto`, `crypto` or `customer_balance`.
 
-<Frame caption="Migration of an existing Stripe customer">
-  <img src="/guide/payments/images/stripe-customer-migration.png" alt="Customer form with the existing Stripe customer ID filled in and the automatic creation option disabled" />
-</Frame>
+    <Frame caption="Migration of an existing Stripe customer">
+      <img src="/guide/payments/images/stripe-customer-migration.png" alt="Customer form with the existing Stripe customer ID filled in and the automatic creation option disabled" />
+    </Frame>
+  </Tab>
+  <Tab title="API">
+    Pass the Stripe customer ID in `provider_customer_id` and set `sync_with_provider` to `false` ([learn more](/api-reference/customers/create)).
+
+    ```bash
+    LAGO_URL="https://api.getlago.com"
+    API_KEY="__YOUR_API_KEY__"
+
+    curl --location --request POST "$LAGO_URL/api/v1/customers" \
+      --header "Authorization: Bearer $API_KEY" \
+      --header 'Content-Type: application/json' \
+      --data-raw '{
+        "customer": {
+          "external_id": "5eb02857-a71e-4ea2-bcf9-57d3a41bc6ba",
+          "name": "Acme Inc",
+          "email": "billing@acme.com",
+          "billing_configuration": {
+            "payment_provider": "stripe",
+            "provider_customer_id": "cus_12345",
+            "sync_with_provider": false,
+            "provider_payment_methods": ["card"]
+          }
+        }
+      }'
+    ```
+
+    The response shows the link under `billing_configuration` (excerpt):
+
+    ```json
+    {
+      "customer": {
+        "external_id": "5eb02857-a71e-4ea2-bcf9-57d3a41bc6ba",
+        "billing_configuration": {
+          "payment_provider": "stripe",
+          "payment_provider_code": "stripe_prod",
+          "provider_customer_id": "cus_12345",
+          "provider_payment_methods": ["card"]
+        }
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Lago fetches the default payment method saved on the Stripe customer. No
+checkout link is sent when the customer is created this way.
+
+<Info>
+  If your organization has more than one Stripe connection, also pass
+  `payment_provider_code` with the connection code. Without it, the API answers
+  with `payment_provider_code_missing`.
+</Info>
 
 ## Supported payment methods
 Lago's Stripe integration supports a variety of payment methods, both generic and region specific.
@@ -549,3 +629,6 @@ If you use Lago Cloud and want to limit the scope of the Stripe API key you shar
   * Checkout Sessions - `Write` (to generate checkout URLs)
 * Webhook
   * Webhook Endpoints - `Write` (to create and update webhooks)
+
+## Watch the demo video
+<iframe width="100%" height="400" src="https://www.youtube.com/embed/NH8MCMaHeFM" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
