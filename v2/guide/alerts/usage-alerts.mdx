@@ -15,56 +15,83 @@ Usage alerts notify you when a Contract's usage or spend crosses thresholds you 
 </Info>
 
 ## Create an alert
-An alert is tied to a Contract's `external_id`. You can create one on a `pending` or `active` Contract.
+<Tabs>
+  <Tab title="Dashboard">
+    An alert is tied to a specific Contract. You can create one on a `pending` or `active` Contract:
 
-<CodeGroup>
-```bash Spend on the whole Contract
-LAGO_URL="https://api.getlago.com"
-API_KEY="__YOUR_API_KEY__"
+    1. Open the Contract and select **Alerts** in its overview;
+    2. Click **Create alert**;
+    3. Enter a name and a code for the alert;
+    4. Select the alert type, **Usage units** or **Usage amount**;
+    5. In **Include**, select a product, and optionally one of its product filters. A usage amount alert can also cover every product;
+    6. Set the thresholds and their codes;
+    7. Optionally, set **Notify when resolved** to **True** on a threshold to also receive `alert.resolved`;
+    8. Optionally, turn on **Recurring alert after last threshold**; and
+    9. Click **Create alert** to confirm.
 
-curl --location --request POST "$LAGO_URL/api/v2/contracts/:external_id/alerts" \
-  --header "Authorization: Bearer $API_KEY" \
-  --header 'Content-Type: application/json' \
-  --data-raw '{
-    "alert": {
-      "alert_type": "usage_amount",
-      "code": "monthly_spend",
-      "name": "Monthly spend",
-      "scope": [],
-      "thresholds": [
-        { "code": "soft", "value": "100000" },
-        { "code": "hard", "value": "500000", "notify_on": ["triggered", "resolved"] },
-        { "value": "250000", "recurring": true }
-      ]
-    }
-  }'
-```
+    <Frame caption="Create an alert on a Contract">
+      <img src="/v2/guide/alerts/images/create-contract-alert.webp" alt="The Create an alert on contract form, with a usage units alert on the LLM tokens product and a 1,000,000 units threshold" />
+    </Frame>
 
-```bash Units of a product filter
-LAGO_URL="https://api.getlago.com"
-API_KEY="__YOUR_API_KEY__"
+    The **Alerts** tab lists every alert of the Contract with its name and code.
 
-curl --location --request POST "$LAGO_URL/api/v2/contracts/:external_id/alerts" \
-  --header "Authorization: Bearer $API_KEY" \
-  --header 'Content-Type: application/json' \
-  --data-raw '{
-    "alert": {
-      "alert_type": "usage_units",
-      "code": "opus_tokens",
-      "name": "Opus tokens",
-      "scope": [
-        { "type": "contract", "product_code": "llm_tokens", "product_filter_codes": ["opus"] }
-      ],
-      "thresholds": [
-        { "code": "warn", "value": "1000000", "notify_on": ["triggered", "resolved"] },
-        { "value": "500000", "recurring": true }
-      ]
-    }
-  }'
-```
-</CodeGroup>
+    <Frame caption="Alerts of a Contract">
+      <img src="/v2/guide/alerts/images/contract-alerts-list.webp" alt="The Alerts tab of the Hooli Enterprise Contract, listing eight alerts such as Monthly spend, Opus tokens and Video minutes" />
+    </Frame>
+  </Tab>
+  <Tab title="API">
+    An alert is tied to a Contract's `external_id`. You can create one on a `pending` or `active` Contract.
 
-Use `GET`, `PUT` and `DELETE` on `/api/v2/contracts/:external_id/alerts/:code` to read, update and delete an alert, and `GET /api/v2/contracts/:external_id/alerts` to list them. An update accepts `name` and `thresholds` only. The `code`, `alert_type` and `scope` cannot change.
+    <CodeGroup>
+    ```bash Spend on the whole Contract
+    LAGO_URL="https://api.getlago.com"
+    API_KEY="__YOUR_API_KEY__"
+
+    curl --location --request POST "$LAGO_URL/api/v2/contracts/:external_id/alerts" \
+      --header "Authorization: Bearer $API_KEY" \
+      --header 'Content-Type: application/json' \
+      --data-raw '{
+        "alert": {
+          "alert_type": "usage_amount",
+          "code": "monthly_spend",
+          "name": "Monthly spend",
+          "scope": [],
+          "thresholds": [
+            { "code": "soft", "value": "100000" },
+            { "code": "hard", "value": "500000", "notify_on": ["triggered", "resolved"] },
+            { "value": "250000", "recurring": true }
+          ]
+        }
+      }'
+    ```
+
+    ```bash Units of a product filter
+    LAGO_URL="https://api.getlago.com"
+    API_KEY="__YOUR_API_KEY__"
+
+    curl --location --request POST "$LAGO_URL/api/v2/contracts/:external_id/alerts" \
+      --header "Authorization: Bearer $API_KEY" \
+      --header 'Content-Type: application/json' \
+      --data-raw '{
+        "alert": {
+          "alert_type": "usage_units",
+          "code": "opus_tokens",
+          "name": "Opus tokens",
+          "scope": [
+            { "type": "contract", "product_code": "llm_tokens", "product_filter_codes": ["opus"] }
+          ],
+          "thresholds": [
+            { "code": "warn", "value": "1000000", "notify_on": ["triggered", "resolved"] },
+            { "value": "500000", "recurring": true }
+          ]
+        }
+      }'
+    ```
+    </CodeGroup>
+
+    Use `GET`, `PUT` and `DELETE` on `/api/v2/contracts/:external_id/alerts/:code` to read, update and delete an alert, and `GET /api/v2/contracts/:external_id/alerts` to list them. An update accepts `name` and `thresholds` only. The `code`, `alert_type` and `scope` cannot change.
+  </Tab>
+</Tabs>
 
 ## Alert types
 - **Usage amount** (`usage_amount`): the amount of the usage in scope for the current billing period, before taxes. Values are in cents of the Contract currency, so `"100000"` is 1,000.00.
