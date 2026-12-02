@@ -5,10 +5,9 @@ description:
   automatically when new invoices are generated."
 ---
 
-## Watch the demo video
-<iframe width="100%" height="400" src="https://www.youtube.com/embed/NH8MCMaHeFM" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-
 ## Integration setup
+
+Lago meters usage, prices it and issues the invoice. Stripe collects the payment on your Stripe account, with the payment methods saved there.
 
 To set up the integration with Stripe through the user interface:
 
@@ -32,7 +31,7 @@ If you do not define one, your end customer is redirected to Stripe's website.
 You can edit or delete the redirect URL. The change only applies to checkout URLs created afterwards.
 
 <Warning>
-  URL defined should always begin with `http://` or `https://`.
+  The URL must begin with `http://` or `https://`.
 </Warning>
 
 ## Consent collection
@@ -56,38 +55,119 @@ Stripe databases.
 
 ### New customer
 
-If the customer does not already exist in Stripe, you can first create them in
-Lago, either via the user interface or [the API](/api-reference/customers/create).
-When adding customer information, you must:
+If the customer does not already exist in Stripe, create them in Lago first.
 
-1. Define Stripe as the **default payment provider**;
-2. Leave the field associated with the **Stripe customer ID** blank;
-3. **Enable** the option to automatically create the customer in Stripe; and
-4. Define payment method options for this customer. Possible values are `card`, `link`, `sepa_debit`, `us_bank_account`, `bacs_debit`, `boleto`, `crypto` or `customer_balance`.
+<Tabs>
+  <Tab title="Dashboard">
+    When adding customer information, you must:
 
-The customer will automatically be added to Stripe. Stripe will then return the
-customer ID, which will be stored in Lago.
+    1. Define Stripe as the **default payment provider**;
+    2. Leave the field associated with the **Stripe customer ID** blank;
+    3. **Enable** the option to automatically create the customer in Stripe; and
+    4. Define payment method options for this customer. Possible values are `card`, `link`, `sepa_debit`, `us_bank_account`, `bacs_debit`, `boleto`, `crypto` or `customer_balance`.
 
-<Frame caption="Creation of a new customer with Stripe">
-  <img src="/guide/payments/images/stripe-customer-new.png" alt="Customer creation form with Stripe set as the payment provider and the automatic creation option enabled" />
-</Frame>
+    <Frame caption="Creation of a new customer with Stripe">
+      <img src="/guide/payments/images/stripe-customer-new.png" alt="Customer creation form with Stripe set as the payment provider and the automatic creation option enabled" />
+    </Frame>
+  </Tab>
+  <Tab title="API">
+    Set `sync_with_provider` to `true` and leave out `provider_customer_id` ([learn more](/api-reference/customers/create)).
+
+    ```bash
+    LAGO_URL="https://api.getlago.com"
+    API_KEY="__YOUR_API_KEY__"
+
+    curl --location --request POST "$LAGO_URL/api/v1/customers" \
+      --header "Authorization: Bearer $API_KEY" \
+      --header 'Content-Type: application/json' \
+      --data-raw '{
+        "customer": {
+          "external_id": "5eb02857-a71e-4ea2-bcf9-57d3a41bc6ba",
+          "name": "Acme Inc",
+          "email": "billing@acme.com",
+          "billing_configuration": {
+            "payment_provider": "stripe",
+            "sync_with_provider": true,
+            "provider_payment_methods": ["card"]
+          }
+        }
+      }'
+    ```
+  </Tab>
+</Tabs>
+
+Lago adds the customer to Stripe automatically. Stripe returns the customer ID,
+which Lago stores. Lago then sends the [checkout link](#stripe-checkout-storing-customers-payment-method-information) where your customer saves a payment method.
 
 ### Existing customer
 
-If the customer already exists in Stripe but not in Lago, you should create the
-customer record, either via the user interface or
-[the API](/api-reference/customers/create). When adding customer
-information, you must:
+If the customer already exists in Stripe but not in Lago, create the customer
+record in Lago and link it to the Stripe customer ID.
 
-1. Define Stripe as the **default payment provider**;
-2. Provide the **Stripe customer ID**;
-3. **Disable** the option to automatically create the customer in Stripe; and
-4. Define payment method options for this customer. Possible values are `card`, `link`, `sepa_debit`, `us_bank_account`, `bacs_debit`, `boleto`, `crypto` or `customer_balance`.
+<Tabs>
+  <Tab title="Dashboard">
+    When adding customer information, you must:
 
+    1. Define Stripe as the **default payment provider**;
+    2. Provide the **Stripe customer ID**;
+    3. **Disable** the option to automatically create the customer in Stripe; and
+    4. Define payment method options for this customer. Possible values are `card`, `link`, `sepa_debit`, `us_bank_account`, `bacs_debit`, `boleto`, `crypto` or `customer_balance`.
 
-<Frame caption="Migration of an existing Stripe customer">
-  <img src="/guide/payments/images/stripe-customer-migration.png" alt="Customer form with the existing Stripe customer ID filled in and the automatic creation option disabled" />
-</Frame>
+    <Frame caption="Migration of an existing Stripe customer">
+      <img src="/guide/payments/images/stripe-customer-migration.png" alt="Customer form with the existing Stripe customer ID filled in and the automatic creation option disabled" />
+    </Frame>
+  </Tab>
+  <Tab title="API">
+    Pass the Stripe customer ID in `provider_customer_id` and set `sync_with_provider` to `false` ([learn more](/api-reference/customers/create)).
+
+    ```bash
+    LAGO_URL="https://api.getlago.com"
+    API_KEY="__YOUR_API_KEY__"
+
+    curl --location --request POST "$LAGO_URL/api/v1/customers" \
+      --header "Authorization: Bearer $API_KEY" \
+      --header 'Content-Type: application/json' \
+      --data-raw '{
+        "customer": {
+          "external_id": "5eb02857-a71e-4ea2-bcf9-57d3a41bc6ba",
+          "name": "Acme Inc",
+          "email": "billing@acme.com",
+          "billing_configuration": {
+            "payment_provider": "stripe",
+            "provider_customer_id": "cus_12345",
+            "sync_with_provider": false,
+            "provider_payment_methods": ["card"]
+          }
+        }
+      }'
+    ```
+
+    The response shows the link under `billing_configuration` (excerpt):
+
+    ```json
+    {
+      "customer": {
+        "external_id": "5eb02857-a71e-4ea2-bcf9-57d3a41bc6ba",
+        "billing_configuration": {
+          "payment_provider": "stripe",
+          "payment_provider_code": "stripe_prod",
+          "provider_customer_id": "cus_12345",
+          "provider_payment_methods": ["card"]
+        }
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Lago fetches the default payment method saved on the Stripe customer. No
+checkout link is sent when the customer is created this way.
+
+<Info>
+  If your organization has more than one Stripe connection, also pass
+  `payment_provider_code` with the connection code. Without it, the API answers
+  with `payment_provider_code_missing`.
+</Info>
 
 ## Supported payment methods
 Lago's Stripe integration supports a variety of payment methods, both generic and region specific.
@@ -410,13 +490,13 @@ For agent-initiated purchases, where an AI agent pays on the customer's behalf a
 
 ## Stripe Checkout: storing customer's payment method information
 <Info>
-  Checkout page shows only selected payment methods for customers.
+  The checkout page shows only the payment methods selected for the customer.
 </Info>
 When Lago automatically creates a customer in Stripe, Lago returns a checkout link that your customer uses to store their payment method information.
 
 Lago generates this link only when at least one payment method of the customer can be saved from a checkout page: `card`, `link`, `sepa_debit`, `us_bank_account`, `bacs_debit` or `boleto`. A customer set to `crypto` or `customer_balance` alone gets no checkout link, and the [regenerate endpoint](/api-reference/customers/psp-checkout-url) answers with a validation error.
 
-The payload sent by Lago will have the following structure, with the checkout link stored under `checkout_url`:
+The payload sent by Lago has the following structure, with the checkout link stored under `checkout_url`:
 
 ```json
 {
@@ -461,14 +541,14 @@ Once Stripe is connected and the customer exists in both databases, you can
 start collecting payments.
 
 ### Succeeded payments
-Each time a new invoice with an **amount greater than zero** is generated by
-Lago, a payment intent will automatically be created. Stripe will record the
-invoice ID and process the payment. If the payment is successful, the status of
-the payment will switch from `pending` to `succeeded`.
+Each time Lago generates a new invoice with an **amount greater than zero**, a
+payment intent is created automatically. Stripe records the invoice ID and
+processes the payment. If the payment succeeds, its status switches from
+`pending` to `succeeded`.
 
 ### Failed payments
-If the payment fails, the status of the payment will switch from `pending` to
-`failed` and Lago will generate an `invoice.payment_failure`
+If the payment fails, its status switches from `pending` to `failed` and Lago
+sends an `invoice.payment_failure`
 [webhook](/api-reference/webhooks/messages).
 
 ### Payments requiring validation
@@ -476,13 +556,13 @@ When a payment requires multi-step authentication, such as 3D Secure (3DS), Lago
 This webhook provides the details for completing the 3DS process. Depending on your integration, you'll get a Stripe Checkout URL or details
 to use in your integration (like with Stripe Link).
 
-The invoice will be marked `pending` and the payment as `processing` until the 3DS process is completed.
+Lago marks the invoice `pending` and the payment `processing` until the 3DS process is completed.
 
-It's important to note that payments in Europe can request 3DS due to [SCA regulations](https://stripe.com/en-fr/guides/strong-customer-authentication)
-and most payments in India require 3DS authentication due to [RBI regulations](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12051&Mode=0).
+Payments in Europe can request 3DS because of [SCA regulations](https://stripe.com/en-fr/guides/strong-customer-authentication),
+and most payments in India require 3DS authentication because of [RBI regulations](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12051&Mode=0).
 
 ### Minimum payment amount
-If the new invoice amount falls below the [minimum amount supported by Stripe](https://stripe.com/docs/currencies#minimum-and-maximum-charge-amounts), the payment status will remain as `pending`.
+If the new invoice amount falls below the [minimum amount supported by Stripe](https://stripe.com/docs/currencies#minimum-and-maximum-charge-amounts), the payment status stays `pending`.
 
 <Warning>
   A valid payment method for the customer must be defined in Stripe for the
@@ -536,7 +616,7 @@ When a payment dispute is **lost** in Stripe, Lago marks the relevant invoice as
 - The invoice cannot be resent for collection.
 
 ## Restricted Stripe API key
-In case you're using Lago Cloud, and want to limit the scope granted to the Stripe API key which is shared with Lago, you can create a [restricted Stripe API key](https://docs.stripe.com/keys-best-practices#limit-access). At minimum, you'll need to grant it the following resource permissions, otherwise Stripe integration will not work properly:
+If you use Lago Cloud and want to limit the scope of the Stripe API key you share with Lago, you can create a [restricted Stripe API key](https://docs.stripe.com/keys-best-practices#limit-access). Grant it at least the following resource permissions, otherwise the Stripe integration does not work properly:
 
 * Core
   * Charges - `Write` (to create refunds when creating credit notes)
@@ -549,3 +629,6 @@ In case you're using Lago Cloud, and want to limit the scope granted to the Stri
   * Checkout Sessions - `Write` (to generate checkout URLs)
 * Webhook
   * Webhook Endpoints - `Write` (to create and update webhooks)
+
+## Watch the demo video
+<iframe width="100%" height="400" src="https://www.youtube.com/embed/NH8MCMaHeFM" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
