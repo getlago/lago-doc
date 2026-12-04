@@ -1,20 +1,118 @@
 ---
 title: "MCP server for billing: connect coding agents to usage and invoices"
 sidebarTitle: "Lago MCP Server"
-description: "Connect Lago live data, models, and billing logic to any AI system, bringing billing context and interactions everywhere."
+description: "Connect Claude, Claude Code, Cursor or any remote MCP client to your Lago billing data with a URL and an API key."
 ---
 
-The [Lago MCP Server](https://github.com/getlago/lago-agent-toolkit) (Model Context Protocol) is written in Rust and provides AI assistants (like Claude) with direct access to Lago's billing data. 
-The server acts as a bridge between AI models and the Lago API, enabling natural language queries about invoices, customers, and billing information.
+The [Lago MCP Server](https://github.com/getlago/lago-agent-toolkit) (Model Context Protocol) gives AI assistants direct access to your Lago billing data. It sits between the AI model and the Lago API, so you can ask questions about invoices, customers and usage in natural language, and let the assistant act on them.
 
 <Frame caption="Lago MCP Server">
   <img src="/changelog/images/20251215mcp-server.webp" alt="Lago MCP server connecting an AI assistant to billing data." />
 </Frame>
 
-## Quick start using Claude Desktop
+## Connect to the hosted server
 
-### Configure Claude Desktop
-The easiest way to get started is using the pre-built Docker image with Claude Desktop:
+Lago Cloud customers connect to the server hosted by Lago. There is nothing to install.
+
+| Region | Server URL |
+| --- | --- |
+| EU Cloud | `https://mcp.eu.getlago.com/mcp` |
+| US Cloud | `https://mcp.getlago.com/mcp` |
+
+Use the URL of the region where your Lago organization lives. Self-hosted Lago instances use the [Docker image](#run-the-server-yourself-with-docker) instead.
+
+Every request must carry a Lago API key, in one of these headers:
+
+- `X-API-KEY: <your_lago_api_key>`
+- `Authorization: Bearer <your_lago_api_key>`
+- `X-LAGO-API-KEY: <your_lago_api_key>`
+
+A request without a key is rejected with `401 Unauthorized`.
+
+### Choose an API key
+
+The assistant can do anything the API key allows, including write actions such as creating invoices, applying coupons or terminating subscriptions. Create a [dedicated API key](/guide/security/api-keys) for the MCP server instead of reusing the key of your production integration. You can then revoke or rotate it on its own.
+
+If your organization has [API key permissions](/guide/security/api-keys#set-api-key-permissions), restrict the key to the resources the assistant needs. For example, give it only `read` access if it should answer questions without changing anything.
+
+### Claude
+
+Claude connects to the server as a custom connector, authenticated with a request header.
+
+<Note>
+Request header authentication for custom connectors is in beta at Anthropic and is not available to every Claude organization. If you don't see the **Request headers** section when adding the connector, your organization does not have access yet. See [Anthropic's guide to custom connectors](https://claude.com/docs/connectors/custom/remote-mcp).
+</Note>
+
+<Tabs>
+  <Tab title="Free, Pro and Max">
+    <Steps>
+      <Step title="Open your connectors">
+        Go to [claude.ai/customize/connectors](https://claude.ai/customize/connectors), click **Add**, then **Add custom connector**.
+      </Step>
+      <Step title="Enter the server">
+        Name the connector `Lago`, enter the server URL for your region and click **Continue**.
+      </Step>
+      <Step title="Add your API key">
+        Under authentication, choose **No sign-in**. In **Request headers**, pick `x-api-key` and enter your Lago API key as the value. Click **Add**.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Team and Enterprise">
+    <Steps>
+      <Step title="Open organization connectors">
+        An Owner goes to **Organization settings > Connectors**, clicks **Add**, then **Custom**. If asked for the connector type, choose **Web**.
+      </Step>
+      <Step title="Enter the server">
+        Name the connector `Lago`, enter the server URL for your region and click **Continue** if shown.
+      </Step>
+      <Step title="Add the API key">
+        Under authentication, choose **No sign-in**. In **Request headers**, pick `x-api-key` and enter the Lago API key as the value. Click **Add**.
+      </Step>
+      <Step title="Connect">
+        Members open their connectors page, find the Lago connector and click **Connect**.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+<Warning>
+On Claude Team and Enterprise, the connector uses one API key for the whole organization. Every member who connects acts with that key's access, whatever their own role in Lago. Use a dedicated key with only the permissions you want every member to have.
+</Warning>
+
+### Claude Code
+
+Add the server from your terminal. Replace the URL with the one for your region:
+
+```bash
+claude mcp add --transport http lago https://mcp.eu.getlago.com/mcp \
+  --header "X-API-KEY: your_lago_api_key"
+```
+
+### Cursor
+
+Add the server to your global Cursor configuration (`~/.cursor/mcp.json`), so the key stays out of your repositories:
+
+```json
+{
+  "mcpServers": {
+    "lago": {
+      "url": "https://mcp.eu.getlago.com/mcp",
+      "headers": {
+        "X-API-KEY": "your_lago_api_key"
+      }
+    }
+  }
+}
+```
+
+### Other MCP clients
+
+Any client that supports remote MCP servers over Streamable HTTP and custom request headers can connect. Use the server URL for your region and send your API key in one of the headers listed above.
+
+## Run the server yourself with Docker
+
+Self-hosted Lago users, or anyone who prefers to run the server locally, can use the Docker image. The server then runs on your machine and talks to the Lago API you point it at.
+
 ```json
 {
   "mcpServers": {
@@ -28,25 +126,27 @@ The easiest way to get started is using the pre-built Docker image with Claude D
         "--name", "lago-mcp-server",
         "-e", "LAGO_API_KEY=your_lago_api_key",
         "-e", "LAGO_API_URL=your_lago_api_url",
-        "getlago/lago-mcp-server:latest"
+        "ghcr.io/getlago/mcp-server:latest"
       ]
     }
   }
 }
 ```
 
-### Set your credentials
-Replace `your_lago_api_key` with your Lago API key. You can find it in the **Developers > API keys** section of your Lago dashboard. Replace `your_lago_api_url` with the API base URL for your deployment:
+Replace `your_lago_api_key` with your Lago API key, from **Developers > API keys** in your Lago dashboard. Replace `your_lago_api_url` with the API base URL for your deployment:
 
 - US Cloud: `https://api.getlago.com/api/v1`
 - EU Cloud: `https://api.eu.getlago.com/api/v1`
 - Self-hosted: your Lago API origin followed by `/api/v1`
 
-### Start chatting
-Once configured, you can ask Claude natural language questions about your billing data:
+## Start chatting
+
+Once connected, ask your assistant questions about your billing data:
+
 - "Show me all pending invoices from last month"
 - "Find all failed payment invoices"
 - "Give me the total amount of overdue invoices for the month of March 2025"
 
-The list of available commands and their descriptions can be found in the [Lago MCP Server GitHub repository](https://github.com/getlago/lago-agent-toolkit?tab=readme-ov-file#available-tools).
-You can contribute to the project by adding more commands or improving existing ones.
+Review write actions before your assistant runs them. The server exposes the same operations as the Lago API, and a voided invoice or a terminated subscription is not undone by asking again.
+
+The list of available tools and their descriptions is in the [Lago MCP Server GitHub repository](https://github.com/getlago/lago-agent-toolkit?tab=readme-ov-file#available-tools). You can contribute by adding tools or improving existing ones.
