@@ -1,0 +1,119 @@
+---
+title: "Command reference"
+description: "Every lago v2 command group, one page each, with the request on the left and the output on the right."
+keywords: ["Lago CLI", "lago v2", "command reference"]
+---
+
+v2 commands follow one shape:
+
+```bash
+lago v2 <resource> <action> [identifier...] [flags]
+```
+
+Every command answers `--help` with its full flag list. Four rules apply everywhere:
+
+- **Flags are API fields.** A `snake_case` field becomes a `--kebab-case` flag. Nested fields carry their parent as a prefix: `invoice_custom_section.skip_invoice_custom_sections` is `--invoice-custom-section-skip-invoice-custom-sections`.
+- **Objects and arrays take JSON.** `--values '[{"key":"region","value":"eu"}]'`.
+- **`--input` takes the whole body.** Inline JSON or `@file.json`, sent as written. Include the resource wrapper, such as `{"contract": {...}}`. Other body flags are ignored when `--input` is set.
+- **Identifiers are positional**, and nested resources take their parent first. Passing the wrong kind returns a not-found error that names the missing identifier, exit code 4.
+
+| Resource | Positional identifiers |
+| --- | --- |
+| billable metrics, product categories, products, rate cards, catalog plans, taxes, billing entities | `code` |
+| product filters | `product_code`, then the filter `code` |
+| rate card rates | `rate_card_code`, then the rate `code` |
+| plan applied rate cards | `plan_code`, then the applied rate card `code` |
+| plan rate phases | `plan_code`, `applied_rate_card_code`, then the phase `code` |
+| contracts | `external_id` (yours) |
+| contract applied rate cards | `contract_external_id`, then the applied rate card `code` |
+| contract rate phases | `contract_external_id`, `applied_rate_card_code`, then the phase `code` |
+| customers | `external_id` (yours) |
+| invoices, credit notes, fees, payments, payment requests, payment receipts, webhook endpoints | `lago_id` (Lago's UUID) |
+| API logs | `request_id` |
+
+Organizations take no identifier: `lago v2 organizations get` reads the organization of the API key.
+
+## Resources in v2
+
+`lago v2` covers every operation of the pinned API v2 document. v2 has no subscriptions, plan charges, coupons, add-ons, wallets, entitlements, quotes or orders commands. Contracts, Rate Cards and Rates replace subscriptions and charges. Run `lago --help` for the v1 commands, documented in the [v1 command reference](/guide/lago-cli/commands/overview).
+
+The live API can be ahead of the spec pinned in your CLI release. `lago version` prints the pinned `SPEC_V2_VERSION` and `SPEC_V2_SHA256`. Reach an endpoint newer than your CLI, such as Contract alerts, with [`lago api`](/v2/guide/lago-cli/commands/helpers).
+
+## Output on these pages
+
+The right column shows what each command prints. Creates and updates print the identifier block by default. Reads print the resource, shown here as abridged `--output json` because that is the form to script against. Response bodies follow the Lago API v2 schema, so the [API reference](/v2/api-reference/intro) documents every field.
+
+The global flags (`--output`, `--query`, `--dry-run`, `--confirm`, `--profile`, `--mode`), exit codes, pagination and safety gates are covered in the [Lago CLI overview](/v2/guide/lago-cli/overview).
+
+## Command groups
+
+<CardGroup cols={2}>
+  <Card title="Setup and diagnostics" href="/v2/guide/lago-cli/commands/setup">init, whoami, doctor, version, upgrade, profile, completion</Card>
+  <Card title="Helpers" href="/v2/guide/lago-cli/commands/helpers">api, alias, fixtures</Card>
+  <Card title="Catalog as code" href="/v2/guide/lago-cli/commands/catalog-as-code">Reconcile the catalog with YAML files.</Card>
+  <Card title="Billable metrics" href="/v2/guide/lago-cli/commands/billable-metrics">Define what you meter.</Card>
+  <Card title="Product catalog" href="/v2/guide/lago-cli/commands/product-catalog">Product categories, products, product filters.</Card>
+  <Card title="Rate cards" href="/v2/guide/lago-cli/commands/rate-cards">Rate cards and their effective-dated rates.</Card>
+  <Card title="Plans" href="/v2/guide/lago-cli/commands/plans">Catalog plans, applied rate cards, rate phases.</Card>
+  <Card title="Contracts" href="/v2/guide/lago-cli/commands/contracts">Create, publish, override, read usage, end.</Card>
+  <Card title="Customers" href="/v2/guide/lago-cli/commands/customers">Customers, their invoices, payments and payment methods.</Card>
+  <Card title="Events" href="/v2/guide/lago-cli/commands/events">Send one, stream NDJSON, batch, list.</Card>
+  <Card title="Invoices and fees" href="/v2/guide/lago-cli/commands/invoices">List, finalize, void, download, payment URL, fees.</Card>
+  <Card title="Credit notes" href="/v2/guide/lago-cli/commands/credit-notes">Estimate, issue, void, metadata.</Card>
+  <Card title="Payments" href="/v2/guide/lago-cli/commands/payments">Payments, payment requests, receipts.</Card>
+  <Card title="Taxes" href="/v2/guide/lago-cli/commands/taxes">Tax rates.</Card>
+  <Card title="Webhooks" href="/v2/guide/lago-cli/commands/webhooks">Webhook endpoints and signing keys.</Card>
+  <Card title="Logs" href="/v2/guide/lago-cli/commands/logs">Activity, API and security logs.</Card>
+  <Card title="Organization" href="/v2/guide/lago-cli/commands/organization">Organization settings and billing entities.</Card>
+</CardGroup>
+
+<RequestExample>
+
+```bash Shape
+lago v2 products create --code gpu_hours --name "GPU hours" \
+  --product-type metered --billable-metric-code gpu_hours
+lago v2 products get gpu_hours
+lago v2 products get gpu_hours --query 'product.product_type'
+lago v2 products list --limit 5
+lago v2 products delete gpu_hours --confirm gpu_hours
+```
+
+```bash Nested identifiers
+lago v2 product-filters get gpu_hours a100
+lago v2 rate-card-rates list gpu_hours_usd
+lago v2 contract-rate-phases list acme_main gpu_hours_usd
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```text Create
+LAGO_ID  1a901a90-1a90-1a90-1a90-1a901a901a90
+CODE     gpu_hours
+NAME     GPU hours
+```
+
+```json Get
+{
+  "product": {
+    "billable_metric_code": "gpu_hours",
+    "code": "gpu_hours",
+    "created_at": "2026-12-01T09:30:00Z",
+    "deleted_at": null,
+    "description": null,
+    "invoice_display_name": null,
+    "lago_id": "1a901a90-1a90-1a90-1a90-1a901a901a90",
+    "name": "GPU hours",
+    "product_category_code": null,
+    "product_type": "metered",
+    "updated_at": "2026-12-01T09:30:00Z"
+  }
+}
+```
+
+```json Query
+"metered"
+```
+
+</ResponseExample>
