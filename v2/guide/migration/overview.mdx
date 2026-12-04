@@ -1,0 +1,59 @@
+---
+title: "Migrations"
+description: "Upgrade a self-hosted Lago instance to a release that serves Contracts. Minimum version, the product_catalog flag and the migration notes that apply."
+keywords: ["Lago", "self-hosted", "migration", "upgrade", "bridge release", "contracts"]
+---
+
+Migration notes describe what a self-hosted instance needs when you upgrade it to a given Lago release: database backfills, rake tasks, configuration changes. They apply to the instance, not to a billing model. Every database migration and post-upgrade task runs on your instance, whether your organizations bill with Subscriptions, Contracts or both.
+
+The notes are kept in one place, in the v1 documentation. This page lists them and says which parts matter for an instance that serves Contracts.
+
+## Minimum version for Contracts
+
+The Contracts API (`/api/v2` contracts, products, rate cards and plan rate cards) first ships in **v1.56.0**. Earlier releases do not serve it.
+
+An instance on v1.56.0 or later serves Contracts only to organizations with the `product_catalog` feature flag. The flag is set per organization. Contract wallets also need the `catalog_wallets` flag.
+
+<Info>
+  API v2 is in beta (`2.0.0-beta`). API v1 stays supported on the same instance.
+</Info>
+
+## Reaching v1.56.0 or later
+
+Follow the [update process](/v2/guide/lago-self-hosted/update-instance). Upgrading across several releases means going through each migration note between your current version and your target, in order. Run the steps of a note before you move past its release.
+
+| Release | What the instance needs | Relevant to Contracts |
+| --- | --- | --- |
+| [v1.58.0](/guide/migration/migration-to-v1.58.0) | Docker Compose files have no default secrets. Set the four required secrets and keep your current encryption values. | Yes. Instance configuration. |
+| [v1.57.0](/guide/migration/migration-to-v1.57.0) | A rake task moves customer payment terms to a new format. The all-in-one image runs as a nonroot user with data in `/data`. | Yes. Finish the rake task before upgrading to the release that introduces flexible payment terms. |
+| [v1.56.0](/guide/migration/migration-to-v1.56.0) | Page size limits on `/api/v1` list endpoints, maximum lengths on customer text fields, front image on port `8080`. | Yes. First release with Contracts. The page size limit covers `/api/v1` list endpoints. |
+| [v1.54.0](/guide/migration/migration-to-v1.54.0) | Webhooks to private or internal network addresses are blocked by default. | Yes. Webhooks are shared by both versions. |
+| [v1.52.0](/guide/migration/migration-to-v1.52.0) | Rake tasks backfill `billing_entity_id` on wallet transactions and invoice search terms. | Upgrade step only. Run the tasks to reach v1.56.0. |
+| [v1.50.0](/guide/migration/migration-to-v1.50.0) | Rake tasks backfill payment methods for each payment provider you use. | Yes. Customers and payment methods are shared by both versions. |
+| [v1.45.0](/guide/migration/migration-to-v1.45.0) | Validate and backfill existing wallets for wallet traceability. | Upgrade step only. Run it to reach v1.56.0. |
+| [v1.44.0](/guide/migration/migration-to-v1.44.0) | Adds `last_received_event_on` to subscriptions. | Upgrade step only. Subscriptions do not exist in Contracts. |
+| [v1.43.0](/guide/migration/migration-to-v1.43.0) | `code` becomes required on charges and fixed charges. | Upgrade step only. Charges do not exist in Contracts. |
+| [v1.32.0](/guide/migration/migration-to-v1.32.0) | Post-upgrade tasks run with `upgrade:perform_required_jobs`. | Yes. Same task for every later release. |
+| [v1.31.0](/guide/migration/migration-to-v1.31.0) | `organization_id` is backfilled on every organization table. | Upgrade step only. Run it to reach v1.56.0. |
+| [v1.29.0](/guide/migration/migration-to-v1.29.0) | `PUT /organization` and the `applied_to_organization` tax field are deprecated in favor of billing entities. | No. v1 API change. |
+| [v1.28.1](/guide/migration/migration-to-v1.28.1) | `billing_entity_sequential_id` is aligned with `organization_sequential_id` on invoices. | Upgrade step only. Run it to reach v1.56.0. |
+| [v1.25.0](/guide/migration/migration-to-v1.25.0) | `organization_id` is backfilled on fees and `billing_entity_id` is added to fees. | Upgrade step only. Run it to reach v1.56.0. |
+| [v1.20.0](/guide/migration/migration-to-v1.20.0) | Zero fees are no longer generated. Check your fee count and remove zero fees before upgrading. | Upgrade step only. Run it to reach v1.56.0. |
+| [v1.2.0](/guide/migration/migration-to-v1.2.0) | Breaking changes to the v1 API, including charge `group` replaced by `filters`. | No. v1 API change. |
+
+"Upgrade step only" means the note describes v1 objects or data, but its database steps still run on your instance. Skip none of them on the way to v1.56.0.
+
+## From Subscriptions to Contracts
+
+Lago does not ship a tool that converts subscriptions, plans or charges into contracts, rate cards or rates. Upgrading your instance does not change existing subscriptions. They keep billing through `/api/v1`.
+
+To bill a customer with Contracts, build the catalog and the contract with the v2 objects. [Contracts vs subscriptions](/v2/guide/introduction/contracts-vs-subscriptions) maps each v1 object to its v2 equivalent. [Your first invoice](/v2/guide/introduction/your-first-invoice) walks through a complete example.
+
+<CardGroup cols={2}>
+  <Card title="Versions update" icon="arrows-rotate" href="/v2/guide/lago-self-hosted/update-instance">
+    Update a Docker Compose or Helm deployment.
+  </Card>
+  <Card title="Compatibility matrix" icon="table" href="/v2/guide/lago-self-hosted/compatibility-matrix">
+    Check PostgreSQL, Redis and Kubernetes versions for your target release.
+  </Card>
+</CardGroup>
