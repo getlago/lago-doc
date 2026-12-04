@@ -35,7 +35,6 @@ Finalized invoices only, at their full total.
 | --- | --- |
 | `contract` | The invoice Lago issues for a Contract's billing period. See [Invoicing](/v2/guide/invoicing/overview) |
 | `advance_charges` | An invoice that groups fees already paid in advance |
-| Other types | `subscription`, `one_off`, `add_on`, `credit` and `progressive_billing` invoices keep their own labels when your organization issues them |
 
 | | Counted? | If not, where is it? |
 | --- | --- | --- |
@@ -59,9 +58,8 @@ Both answer "what is owed to me right now". Same population, two views: aging sp
 | | Counted? | If not, where is it? |
 | --- | --- | --- |
 | A finalized **Contract** invoice with money still owed | ✅ Yes | |
-| A finalized subscription invoice with money still owed | ✅ Yes | |
 | A partly paid invoice, at the amount still owed | ✅ Yes | |
-| An advance-charge, one-off, add-on, credit or progressive-billing invoice | ❌ No, for now | The invoice list, filtered on outstanding or overdue |
+| An `advance_charges` invoice | ❌ No, for now | The invoice list, filtered on outstanding or overdue |
 | A fully paid invoice | ❌ No | Nothing is owed on it |
 | An invoice not yet finalized | ❌ No | The invoice status chart, above |
 
@@ -86,28 +84,24 @@ Both answer "what is owed to me right now". Same population, two views: aging sp
 | Customers | Keeps one or more named customers |
 | Customer type | Keeps companies or individuals |
 | Plan code | Keeps invoices containing a Contract on one Plan. Use `custom_contract` for Contracts without a Plan |
-| Subscription or contract ext. ID | Keeps invoices containing one Contract |
+| Contract ext. ID | Keeps invoices containing one Contract |
 | Customer has tax ID | Keeps customers with, or without, a tax ID on file |
 
 ⚠️ **AR aging and outstanding revenue exposure ignore the date range and granularity.** They are a photo of today, on purpose.
 
-⚠️ Plan code and Subscription or contract ext. ID keep an invoice if **any** Contract on it matches. An invoice covering several Contracts still shows up, with its other Contracts included.
+⚠️ Plan code and Contract ext. ID keep an invoice if **any** Contract on it matches. An invoice covering several Contracts still shows up, with its other Contracts included.
 
-⚠️ Plan code and Subscription or contract ext. ID read data built by the nightly run. An invoice finalized today matches them from tomorrow.
+⚠️ Plan code and Contract ext. ID read data built by the nightly run. An invoice finalized today matches them from tomorrow.
 
 ## What's not included (for now)
 
-- **Unpaid advance-charge, one-off and credit invoices, in AR aging and exposure.** Both views count Contract and subscription invoices only. The invoice list has no such limit: it carries an outstanding amount and an overdue flag for every invoice type.
+- **Unpaid advance-charge invoices, in AR aging and exposure.** Both views count Contract invoices only. The invoice list has no such limit: it carries an outstanding amount and an overdue flag for every invoice type.
 - **Deleted drafts.** Deleting a draft removes it everywhere.
 - **Revenue without tax.** Every amount here is an invoice total. See [Revenue streams](/v2/guide/analytics/revenue/revenue-streams).
 
 ## Common questions
 
 <AccordionGroup>
-<Accordion title="Why are Contract invoices labeled contract, not subscription?">
-Contract invoices have their own invoice type, `contract`. The chart gives them their own series and color, so you can tell them apart from subscription invoices in an organization that bills with both.
-</Accordion>
-
 <Accordion title="I set a date range and AR aging didn't change.">
 It never does. AR aging and outstanding revenue exposure are a photo of today's receivables, so they ignore the date range on purpose. Every other chart on the page respects it.
 </Accordion>
