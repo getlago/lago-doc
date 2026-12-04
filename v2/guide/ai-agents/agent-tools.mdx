@@ -1,0 +1,32 @@
+---
+title: "Agent tools and contracts"
+sidebarTitle: "Agent tools availability"
+description: "Which Lago AI agent tools work with contracts today, and which still work with subscriptions only."
+keywords: ["Lago", "AI agents", "MCP server", "Agent SDK", "x402", "Agent Storefront", "contracts"]
+---
+
+Lago's AI agent tools were built on the subscription model. Most of them call `/api/v1` and read or write subscriptions, plan charges, coupons and wallets. They do not read or write products, Rate Cards or Contracts yet.
+
+## Works with contracts
+
+| Tool | How to use it with contracts |
+| --- | --- |
+| [Lago CLI](https://github.com/getlago/lago-cli) | `lago v2` commands (CLI 1.3.0 and later) cover the product catalog, plans, contracts, events and current usage. |
+| [v2 OpenAPI contract](https://swagger.getlago.com/openapi-v2.yaml) | Exact `/api/v2` schemas for generated clients and agent tools. |
+| [Documentation MCP](https://docs.getlago.com/mcp) | Searches public docs, including the Contracts pages. It does not read organization data. |
+
+Start with [AI tools for Lago](/v2/guide/ai-agents/for-agents) and [Build Lago billing with a coding agent](/v2/guide/ai-agents/coding-agents).
+
+## Subscriptions only
+
+| Tool | Why it does not apply to contracts | v1 guide |
+| --- | --- | --- |
+| Lago MCP server | Its tools cover customers, subscriptions, plans with charges, billable metrics, coupons, invoices, fees, credit notes, payments, events, analytics and logs on `/api/v1`. No tool reads or writes products, Rate Cards or Contracts. | [Lago MCP Server](/guide/ai-agents/mcp-server) |
+| Billing Assistant | Runs on the MCP server's tools. Its actions target subscriptions and coupons. | [Billing Assistant](/guide/ai-agents/billing-assistant) |
+| Finance Assistant | Not documented for contract data. | [Finance Assistant](/guide/ai-agents/finance-assistant) |
+| Dunning Agent | Calls `/api/v1` for invoices, payments and subscriptions. Dunning campaigns are not part of v2. | [Dunning Agent](/guide/ai-agents/dunning-agent) |
+| Lago Agent SDK | Sends usage events with `external_subscription_id`. `POST /api/v2/events` rejects that field with a `422` and expects `external_contract_id`. | [Agent SDK overview](/guide/ai-agents/agent-sdk/overview) |
+| Agent Storefront | Enrolling an agent creates a subscription and a wallet. Gate checks run on `/api/v1/agents/gate_checks`. | [Agent Storefront](/guide/ai-agents/agent-storefront) |
+| x402 | Credit purchases, gate checks and invoice payments run on `/api/v1/x402` and resolve subscriptions. | [x402 payments](/guide/ai-agents/x402) |
+
+To meter LLM usage on a Contract today, send token events yourself to [`POST /api/v2/events`](/v2/api-reference/events/create) with `external_contract_id`. See [Usage ingestion](/v2/guide/events/ingesting-usage).
