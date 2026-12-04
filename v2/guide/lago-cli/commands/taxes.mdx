@@ -1,0 +1,41 @@
+---
+title: "Taxes"
+description: "Create and manage tax rates with lago v2 taxes."
+keywords: ["Lago CLI", "lago v2 taxes", "tax rates"]
+---
+
+| Command | Description |
+| --- | --- |
+| `v2 taxes create` | Create a tax rate. `--code`, `--name` and `--rate` (a percentage). |
+| `v2 taxes get <code>` | Retrieve a tax. |
+| `v2 taxes list` | List taxes. |
+| `v2 taxes update <code>` | Partial update. Also `patch`. |
+| `v2 taxes delete <code>` | Delete a tax. Returns it with `deleted_at` set. Confirmation-gated. |
+
+Assign taxes by code where they apply: `--tax-codes` on [rate cards](/v2/guide/lago-cli/commands/rate-cards), [catalog plans](/v2/guide/lago-cli/commands/plans), [customers](/v2/guide/lago-cli/commands/customers) and [billing entities](/v2/guide/lago-cli/commands/organization). An empty array clears the assignment. See [taxes](/v2/guide/taxes).
+
+<RequestExample>
+
+```bash create
+lago v2 taxes create --code french_standard_vat --name "TVA" --rate 20
+```
+
+```bash assign
+lago v2 customers update acme_fr --tax-codes '["french_standard_vat"]'
+```
+
+```bash delete
+lago v2 taxes delete french_standard_vat --confirm french_standard_vat
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```text create
+LAGO_ID  1a901a90-1a90-1a90-1a90-1a901a901a90
+CODE     french_standard_vat
+NAME     TVA
+```
+
+</ResponseExample>
