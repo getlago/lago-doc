@@ -4,7 +4,7 @@ description: "Upgrade a self-hosted Lago instance to a release that serves Contr
 keywords: ["Lago", "self-hosted", "migration", "upgrade", "bridge release", "contracts"]
 ---
 
-Migration notes describe what a self-hosted instance needs when you upgrade it to a given Lago release: database backfills, rake tasks, configuration changes. They apply to the instance, not to a billing model. Every database migration and post-upgrade task runs on your instance, whether your organizations bill with Subscriptions, Contracts or both.
+Migration notes describe what a self-hosted instance needs when you upgrade it to a given Lago release: database backfills, rake tasks, configuration changes. They apply to the instance, not to a billing model. Every database migration and post-upgrade task runs on your instance, whether your organizations bill through `/api/v1`, Contracts or both.
 
 The notes are kept in one place, in the v1 documentation. This page lists them and says which parts matter for an instance that serves Contracts.
 
@@ -31,8 +31,8 @@ Follow the [update process](/v2/guide/lago-self-hosted/update-instance). Upgradi
 | [v1.52.0](/guide/migration/migration-to-v1.52.0) | Rake tasks backfill `billing_entity_id` on wallet transactions and invoice search terms. | Upgrade step only. Run the tasks to reach v1.56.0. |
 | [v1.50.0](/guide/migration/migration-to-v1.50.0) | Rake tasks backfill payment methods for each payment provider you use. | Yes. Customers and payment methods are shared by both versions. |
 | [v1.45.0](/guide/migration/migration-to-v1.45.0) | Validate and backfill existing wallets for wallet traceability. | Upgrade step only. Run it to reach v1.56.0. |
-| [v1.44.0](/guide/migration/migration-to-v1.44.0) | Adds `last_received_event_on` to subscriptions. | Upgrade step only. Subscriptions do not exist in Contracts. |
-| [v1.43.0](/guide/migration/migration-to-v1.43.0) | `code` becomes required on charges and fixed charges. | Upgrade step only. Charges do not exist in Contracts. |
+| [v1.44.0](/guide/migration/migration-to-v1.44.0) | Adds an activity date used to skip idle v1 billing objects in daily usage. | Upgrade step only. v1 only. |
+| [v1.43.0](/guide/migration/migration-to-v1.43.0) | `code` becomes required on charges and fixed charges. | Upgrade step only. v1 only. |
 | [v1.32.0](/guide/migration/migration-to-v1.32.0) | Post-upgrade tasks run with `upgrade:perform_required_jobs`. | Yes. Same task for every later release. |
 | [v1.31.0](/guide/migration/migration-to-v1.31.0) | `organization_id` is backfilled on every organization table. | Upgrade step only. Run it to reach v1.56.0. |
 | [v1.29.0](/guide/migration/migration-to-v1.29.0) | `PUT /organization` and the `applied_to_organization` tax field are deprecated in favor of billing entities. | No. v1 API change. |
@@ -43,11 +43,11 @@ Follow the [update process](/v2/guide/lago-self-hosted/update-instance). Upgradi
 
 "Upgrade step only" means the note describes v1 objects or data, but its database steps still run on your instance. Skip none of them on the way to v1.56.0.
 
-## From Subscriptions to Contracts
+## Moving to Contracts
 
-Lago does not ship a tool that converts subscriptions, plans or charges into contracts, rate cards or rates. Upgrading your instance does not change existing subscriptions. They keep billing through `/api/v1`.
+Lago does not convert v1 billing objects into contracts, rate cards or rates automatically. Upgrading your instance leaves your v1 billing data unchanged, and it keeps billing through `/api/v1`.
 
-To bill a customer with Contracts, build the catalog and the contract with the v2 objects. [Contracts vs subscriptions](/v2/guide/introduction/contracts-vs-subscriptions) maps each v1 object to its v2 equivalent. [Your first invoice](/v2/guide/introduction/your-first-invoice) walks through a complete example.
+To bill a customer with Contracts, build the catalog and the contract with the v2 objects. [Compare the billing models](/v2/guide/introduction/contracts-vs-subscriptions) maps each v1 object to its v2 equivalent. [Your first invoice](/v2/guide/introduction/your-first-invoice) walks through a complete example.
 
 <CardGroup cols={2}>
   <Card title="Versions update" icon="arrows-rotate" href="/v2/guide/lago-self-hosted/update-instance">
