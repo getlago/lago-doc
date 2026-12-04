@@ -1,0 +1,130 @@
+---
+title: "MRR"
+description: "Your recurring run rate from Contracts, and the movements that changed it."
+keywords: ["Lago", "analytics", "MRR", "Contract", "fixed products"]
+---
+
+What is my recurring run rate, and what moved it? For a Contract, MRR is what its fixed products bill per month.
+
+It lives on **Analytics > Revenue > MRR**.
+
+<Warning>
+**MRR is not what you invoiced.** It counts fixed products only. A usage-heavy customer can pay you five times their MRR. For invoiced revenue, read [Revenue streams](/v2/guide/analytics/revenue/revenue-streams).
+</Warning>
+
+## What's on this dashboard
+
+Everything here is 💰 money excluding tax. The details table has two sections that behave differently.
+
+| Chart | What it answers | Behavior |
+| --- | --- | --- |
+| MRR overview | What moved my run rate, month by month? | Activity |
+| MRR details, Summary section | Starting MRR, Change, Ending MRR | Balance |
+| MRR details, Movements section | New, Expansion, Contraction, Churn | Activity |
+
+Starting and Ending MRR are **balances**: each one is the whole run rate at that moment, not what the period added. The last Ending MRR in your range is the figure to quote. The movements are **activity**: each one covers the period it sits in. Change is the four movements combined.
+
+## What counts as one month of MRR
+
+A Contract's MRR is read from its **billed fees**, not from its terms. Each Rate Card on a [fixed product](/v2/guide/product-catalog/fixed-products) contributes its last billed amount, converted to a monthly figure.
+
+1. Take each fee of a fixed product on a **finalized** invoice, before tax and before credit notes.
+2. Scale a prorated fee back to a full billing period. A partial first or last period counts as a full one.
+3. Convert it to a month from the billing interval it was priced on: the override's `billing_interval_unit` and `billing_interval_count` when there is one, else the [rate's](/v2/guide/rate-cards/rates).
+
+| `billing_interval_unit` | Monthly amount |
+| --- | --- |
+| `day` | Fee x 365 / 12 / `billing_interval_count` |
+| `week` | Fee x 52 / 12 / `billing_interval_count` |
+| `month` | Fee / `billing_interval_count` |
+| `year` | Fee / 12 / `billing_interval_count` |
+
+A Rate Card billing 1,200 per year is worth 100 of MRR. One billing 300 every 3 months is also worth 100. The Contract's MRR is the sum of its Rate Cards.
+
+The amount holds from its service period until the next billed period or the Contract's termination. A period billed in arrears and not invoiced yet does not drop the Contract to zero.
+
+| | Counted? | If not, where is it? |
+| --- | --- | --- |
+| Fees of fixed products on `active` and `terminated` Contracts | ✅ Yes | |
+| A fee priced by an [override](/v2/guide/contracts/overrides) | ✅ Yes | At the override's amount and interval |
+| A fixed product on a Rate Card never billed yet | ❌ No, until its first finalized invoice | |
+| Metered products. MRR does not move when a customer consumes more | ❌ No | [Usage](/v2/guide/analytics/usage) |
+| [Spending minimum](/v2/guide/rate-cards/spending-minimums) true-ups | ❌ No | [Revenue streams](/v2/guide/analytics/revenue/revenue-streams) |
+| `pending` and `canceled` Contracts | ❌ No | They never billed |
+| Credit notes | ❌ No | [Revenue streams](/v2/guide/analytics/revenue/revenue-streams) |
+| Taxes | ❌ No | [Invoices](/v2/guide/analytics/invoices) |
+| Partner accounts and self-billed invoices | ❌ No | Left out on purpose |
+
+<Note>
+**Only a standard rate scales back from a partial period.** For other [pricing models](/v2/guide/rate-cards/pricing-models/overview), a partial period is skipped and the next full period sets the amount.
+</Note>
+
+## The four movements
+
+A Contract's MRR changes when its billed amount changes. Each change is a movement, dated on the day the new amount takes effect.
+
+| Movement | What triggers it | How much counts |
+| --- | --- | --- |
+| **New** | A customer's first recurring revenue in that currency | The full monthly amount, positive |
+| **Expansion** | A Contract's billed amount goes up, for example when a phase with a higher price starts. Also a second Contract alongside an existing one, or a customer coming back | A change in amount counts the **difference** only. A second Contract or a return counts the full amount |
+| **Contraction** | A Contract's billed amount goes down, or an ending where the customer keeps other recurring revenue in that currency | A change in amount counts the **difference** only. A partial ending counts the full amount, negative |
+| **Churn** | An ending that leaves the customer with nothing in that currency | The full monthly amount, negative |
+
+## Worked example
+
+A Contract has one fixed product billed monthly. The first phase bills 100 per month from 1 March. A second phase bills 200 per month from 1 April. The Contract is terminated on 10 May with nothing else running for that customer.
+
+| Month | Starting MRR | New | Expansion | Contraction | Churn | Change | Ending MRR |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| March | 0 | 100 | 0 | 0 | 0 | 100 | 100 |
+| April | 100 | 0 | 100 | 0 | 0 | 100 | 200 |
+| May | 200 | 0 | 0 | 0 | -200 | -200 | 0 |
+
+Each amount appears once the invoice for that period is finalized and the numbers update overnight.
+
+## Filters
+
+| Filter | What it does |
+| --- | --- |
+| Date range | Sets the period. With nothing set, the report shows the last 12 months |
+| Granularity | Sets the bar width: day, week or month |
+| Breakdown | Cuts the report by Type, Currency, Customer or Plan |
+| Currency | Keeps one billing currency |
+| Country | Keeps customers in one country |
+| Customers | Keeps one or more named customers |
+| Customer type | Keeps companies or individuals |
+| Plan code | Keeps one Plan. Use `custom_contract` for Contracts without a Plan |
+| Contract ext. ID | Isolates a single Contract by its `external_id` |
+| Customer has tax ID | Keeps customers with, or without, a tax ID on file |
+
+⚠️ Remove Currency from the Breakdown and dollars, euros and yen are added into one number. Filter to one currency before quoting a total.
+
+## What's not included (for now)
+
+- **Metered products and spending minimum true-ups.** None of them are recurring. See [Revenue streams](/v2/guide/analytics/revenue/revenue-streams).
+- **Contract terms not billed yet.** MRR follows finalized invoices, so a new Contract shows MRR once its first fixed fee is finalized.
+- **Partner accounts** and **taxes**.
+
+## Common questions
+
+<AccordionGroup>
+<Accordion title="Why doesn't MRR match my invoiced revenue?">
+It is not meant to. MRR counts fixed products only, scaled to a month. Invoiced revenue adds metered usage and true-ups, and takes off credit notes. The closest comparison is the fixed fees line in [Revenue streams](/v2/guide/analytics/revenue/revenue-streams).
+</Accordion>
+
+<Accordion title="I created a Contract today. Why is its MRR still zero?">
+MRR is read from finalized fees. It appears once the first invoice with a fixed product fee is finalized, and the numbers update overnight. A Contract billed in arrears shows MRR after its first period is invoiced.
+</Accordion>
+
+<Accordion title="Why don't twelve months of Ending MRR add up to a yearly figure?">
+Because Ending MRR is a balance, not an amount earned. December's value is the year-end run rate. To measure a year's growth, add the twelve Change values instead.
+</Accordion>
+
+<Accordion title="A customer ended one of three Contracts. Where does it show?">
+As contraction, not churn. Churn only fires when the customer has nothing left running in that currency. [Churn](/v2/guide/analytics/contracts/churn) counts the same event as a termination.
+</Accordion>
+
+<Accordion title="A customer replaced a Contract with a new one. Is that an upgrade?">
+No. The two Contracts are read separately. The new Contract adds its MRR and the old one removes its own, as expansion, contraction or churn depending on dates.
+</Accordion>
+</AccordionGroup>
