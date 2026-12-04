@@ -9,7 +9,7 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
 - `updated_at` drives incremental syncs: a row is synced again when its `updated_at` changes.
 - Amounts in `_cents` columns are in the smallest unit of the currency, for example cents for USD or EUR.
 - Timestamps are in UTC.
-- Organizations billing with plans and subscriptions and organizations billing with the product catalog share the same tables. Tables or columns that only apply to one of them are marked, and stay empty for the other. Columns for the product catalog are always added after the existing columns of a shared table.
+- Some shared tables also hold columns used only by the v1 billing model. They stay empty for Contracts and are not listed here, so a table in your destination can have more columns than this page shows.
 
 ## Billing entities
 
@@ -128,113 +128,11 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   </Accordion>
 </AccordionGroup>
 
-## Plans and subscriptions
-
-<AccordionGroup>
-  <Accordion title="charges">
-    One row per usage-based charge of a plan, including deleted charges.
-
-    Plans and subscriptions only: empty for organizations billing with the product catalog.
-
-    | Column | Type | Description |
-    | --- | --- | --- |
-    | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
-    | `lago_id` | string | Unique identifier of the charge, assigned by Lago. |
-    | `lago_billable_metric_id` | string | Unique identifier of the billable metric the charge prices, assigned by Lago. |
-    | `lago_plan_id` | string | Unique identifier of the plan the charge belongs to, assigned by Lago. |
-    | `invoice_display_name` | string | Name displayed on invoices for this charge. When empty, the name of the billable metric is used. |
-    | `created_at` | timestamp | Date and time the charge was created, in UTC. |
-    | `updated_at` | timestamp | Date and time the charge was last updated, in UTC. |
-    | `deleted_at` | timestamp | Date and time the charge was deleted, in UTC. Empty while the charge exists. |
-    | `charge_model` | string | Pricing model of the charge: `standard`, `graduated`, `package`, `percentage`, `volume`, `graduated_percentage`, `custom` or `dynamic`. |
-    | `invoiceable` | boolean | Whether the charge is included in an invoice. When `false`, no invoice is issued for this charge. It can only be `false` when `pay_in_advance` is `true`. |
-    | `regroup_paid_fees` | string | Set to `invoice` when the paid-in-advance fees of a non-invoiceable charge are consolidated into an invoice at the end of the period once their payment succeeded. Empty when no invoice is issued for them. |
-    | `pay_in_advance` | boolean | When `true`, the charge is due and invoiced immediately. When `false`, it is due and invoiced at the end of each billing period. |
-    | `prorated` | boolean | When `true`, the charge is prorated based on the remaining days in the billing period. When `false`, it is billed in full. |
-    | `min_amount_cents` | bigint | Minimum amount to charge for each billing period, excluding taxes, in cents. |
-    | `properties` | json | JSON object holding the pricing properties of the charge model, with the same structure as the charge `properties` in the API (for example `amount` for a standard charge or `graduated_ranges` for a graduated one). |
-    | `charge_filters` | json | JSON array of the charge filters used to apply differentiated pricing. Each item holds `invoice_display_name`, `properties` (pricing properties for the filter) and `values`, an array of objects mapping a billable metric filter identifier to the list of filter values. Empty when the charge has no filter. |
-
-  </Accordion>
-  <Accordion title="plans">
-    One row per plan that is not deleted, including plans that override a parent plan for a single subscription.
-
-    Plans and subscriptions only: empty for organizations billing with the product catalog.
-
-    | Column | Type | Description |
-    | --- | --- | --- |
-    | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
-    | `lago_id` | string | Unique identifier of the plan, assigned by Lago. |
-    | `name` | string | Name of the plan. |
-    | `invoice_display_name` | string | Name displayed on invoices. When empty, the plan name is used. |
-    | `created_at` | timestamp | Date and time the plan was created, in UTC. |
-    | `updated_at` | timestamp | Date and time the plan was last updated, in UTC. |
-    | `code` | string | Code of the plan, a unique identifier used for example when assigning a subscription. |
-    | `plan_interval` | string | Interval used for recurring billing: `weekly`, `monthly`, `yearly` or `quarterly`. Empty for `semiannual` plans, which this column does not map. |
-    | `description` | string | Description of the plan. |
-    | `amount_cents` | bigint | Base cost of the plan, excluding taxes, billed on a recurring basis, in cents. It is 0 for a pay-as-you-go plan. |
-    | `amount_currency` | string | Currency of the plan, used for its base cost and usage-based charges. |
-    | `trial_period` | float | Duration in days during which the base cost of the plan is offered for free. |
-    | `pay_in_advance` | boolean | When `true`, the base cost of the plan is due at the beginning of each billing period. When `false`, it is due at the end of the period. |
-    | `bill_charges_monthly` | boolean | When `true`, usage-based charges are invoiced monthly even if the plan interval is yearly or semiannual. |
-    | `parent_id` | string | Unique identifier of the parent plan, assigned by Lago. Set on plans that override a parent plan for a single subscription, empty on standard plans. |
-    | `lago_taxes_ids` | json | JSON array of the unique identifiers of the taxes applied to the plan, assigned by Lago. |
-
-  </Accordion>
-  <Accordion title="subscriptions">
-    One row per subscription of a customer to a plan.
-
-    Plans and subscriptions only: empty for organizations billing with the product catalog.
-
-    | Column | Type | Description |
-    | --- | --- | --- |
-    | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
-    | `lago_id` | string | Unique identifier of the subscription, assigned by Lago. |
-    | `external_id` | string | Subscription external unique identifier (provided by your own application). |
-    | `lago_customer_id` | string | Unique identifier of the customer, assigned by Lago. |
-    | `name` | string | Display name of the subscription on invoices. |
-    | `lago_plan_id` | string | Unique identifier of the plan of the subscription, assigned by Lago. |
-    | `status` | string | Status of the subscription: `pending`, `active`, `terminated` or `canceled`. Empty for `incomplete` subscriptions (waiting for a gating payment), which this column does not map. |
-    | `billing_time` | string | Billing time of the subscription: `calendar` or `anniversary`. It determines when recurring billing cycles start. |
-    | `subscription_at` | timestamp | Anniversary date and time of the initial subscription, in UTC. It is the basis for billing subscriptions with `anniversary` billing time. |
-    | `started_at` | timestamp | Effective start date and time of the subscription, in UTC. Empty if the subscription is `pending` or `canceled`. |
-    | `trial_ended_at` | timestamp | Date and time the free trial ended, in UTC. |
-    | `ending_at` | timestamp | Effective end date and time of the subscription, in UTC. When empty, the subscription renews automatically. |
-    | `terminated_at` | timestamp | Date and time the subscription was terminated, in UTC. Set when the status is `terminated`. |
-    | `canceled_at` | timestamp | Date and time the subscription was canceled, in UTC. Set when the status is `canceled`. |
-    | `created_at` | timestamp | Date and time the subscription was created, in UTC. |
-    | `updated_at` | timestamp | Date and time the subscription was last updated, in UTC. |
-    | `lago_next_subscriptions_id` | json | JSON array of the unique identifiers of the subscriptions that replace this one after an upgrade or downgrade, assigned by Lago. Empty array when there is none. |
-    | `lago_previous_subscription_id` | string | Unique identifier of the subscription this one replaces after an upgrade or downgrade, assigned by Lago. Empty for a first subscription. |
-
-  </Accordion>
-  <Accordion title="usage_thresholds">
-    One row per progressive billing usage threshold, including deleted thresholds.
-
-    Plans and subscriptions only: empty for organizations billing with the product catalog.
-
-    | Column | Type | Description |
-    | --- | --- | --- |
-    | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
-    | `lago_plan_id` | string | Unique identifier of the plan the threshold belongs to, assigned by Lago. Empty for a threshold defined on a single subscription. |
-    | `lago_id` | string | Unique identifier of the usage threshold, assigned by Lago. |
-    | `amount_cents` | bigint | Usage amount to reach to trigger a progressive billing invoice, in cents. |
-    | `recurring` | boolean | When `true`, a progressive billing invoice is created every time the lifetime usage increases by `amount_cents`. |
-    | `threshold_display_name` | string | Display name of the usage threshold. |
-    | `created_at` | timestamp | Date and time the usage threshold was created, in UTC. |
-    | `updated_at` | timestamp | Date and time the usage threshold was last updated, in UTC. |
-    | `deleted_at` | timestamp | Date and time the usage threshold was deleted, in UTC. Empty while the threshold exists. |
-
-  </Accordion>
-</AccordionGroup>
-
 ## Product catalog
 
 <AccordionGroup>
   <Accordion title="catalog_plans">
     One row per plan of the product catalog.
-
-    Product catalog only: empty for organizations billing with plans and subscriptions.
 
     | Column | Type | Description |
     | --- | --- | --- |
@@ -252,8 +150,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   </Accordion>
   <Accordion title="plan_rate_cards">
     One row per rate card attached to a catalog plan.
-
-    Product catalog only: empty for organizations billing with plans and subscriptions.
 
     | Column | Type | Description |
     | --- | --- | --- |
@@ -285,8 +181,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   <Accordion title="product_categories">
     One row per product category, used to group products.
 
-    Product catalog only: empty for organizations billing with plans and subscriptions.
-
     | Column | Type | Description |
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
@@ -302,8 +196,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   </Accordion>
   <Accordion title="product_filters">
     One row per product filter, a slice of a metered product's usage defined by billable metric filter values.
-
-    Product catalog only: empty for organizations billing with plans and subscriptions.
 
     | Column | Type | Description |
     | --- | --- | --- |
@@ -323,8 +215,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   <Accordion title="products">
     One row per product of the product catalog.
 
-    Product catalog only: empty for organizations billing with plans and subscriptions.
-
     | Column | Type | Description |
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
@@ -332,7 +222,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
     | `lago_product_category_id` | string | Unique identifier of the product category, assigned by Lago. Empty when the product has no category. |
     | `lago_billable_metric_id` | string | Unique identifier of the billable metric measuring the product's usage, assigned by Lago. Set for `metered` products, empty for `fixed` products. |
     | `lago_add_on_id` | string | Unique identifier of the add-on linked to the product, assigned by Lago. Empty when the product is not linked to an add-on. |
-    | `lago_charge_id` | string | Unique identifier of the charge linked to the product, assigned by Lago. Empty when the product is not linked to a charge. |
     | `product_type` | string | Type of the product: `metered` or `fixed`. A metered product is billed on usage of its billable metric, a fixed product bills a fixed fee per period. |
     | `code` | string | Unique code of the product within the organization. |
     | `name` | string | Name of the product. |
@@ -346,8 +235,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   <Accordion title="rate_card_rates">
     One row per rate of a rate card. A rate card's rates form a timeline: each rate applies from its `effective_from` until the next one takes effect.
 
-    Product catalog only: empty for organizations billing with plans and subscriptions.
-
     | Column | Type | Description |
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
@@ -356,7 +243,7 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
     | `code` | string | Unique code of the rate within its rate card. |
     | `effective_from` | timestamp | Date and time the rate takes effect, in UTC. On `arrears` rate cards it is the start of a day. |
     | `rate_model` | string | Pricing model of the rate: `standard`, `graduated`, `package`, `percentage`, `volume`, `graduated_percentage`, `custom` or `dynamic`. |
-    | `rate_properties` | json | Pricing properties of the rate, structured per `rate_model` with the same properties as a charge's pricing model (for example `amount` for `standard`, `graduated_ranges` for `graduated`). |
+    | `rate_properties` | json | Pricing properties of the rate, structured per `rate_model`, as described in [pricing models](/v2/guide/rate-cards/pricing-models/overview) (for example `amount` for `standard`, `graduated_ranges` for `graduated`). |
     | `min_amount_cents` | bigint | Minimum amount billed per billing period, in cents. `0` when there is no minimum. Only used on `arrears` rate cards. |
     | `billing_interval_count` | integer | Length of the billing period, as a number of `billing_interval_unit`. |
     | `billing_interval_unit` | string | Unit of the billing period: `day`, `week`, `month` or `year`. |
@@ -368,8 +255,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   </Accordion>
   <Accordion title="rate_cards">
     One row per rate card, which sets how a product, or a filter of it, is priced and billed.
-
-    Product catalog only: empty for organizations billing with plans and subscriptions.
 
     | Column | Type | Description |
     | --- | --- | --- |
@@ -394,8 +279,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   <Accordion title="rate_overrides">
     One row per rate override, which replaces the rate card's rate during a rate phase.
 
-    Product catalog only: empty for organizations billing with plans and subscriptions.
-
     | Column | Type | Description |
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
@@ -413,8 +296,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   </Accordion>
   <Accordion title="rate_phases">
     One row per phase of a plan rate card or contract rate card. Phases run in `position` order, each for a number of billing cycles.
-
-    Product catalog only: empty for organizations billing with plans and subscriptions.
 
     | Column | Type | Description |
     | --- | --- | --- |
@@ -440,8 +321,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   <Accordion title="contract_rate_cards">
     One row per rate card attached to a contract, from its catalog plan or directly. Its units over time are in `contract_rate_cards_terms`.
 
-    Product catalog only: empty for organizations billing with plans and subscriptions.
-
     | Column | Type | Description |
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
@@ -459,8 +338,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   <Accordion title="contract_rate_cards_terms">
     One row per change of units of a contract rate card, with the date it takes effect.
 
-    Product catalog only: empty for organizations billing with plans and subscriptions.
-
     | Column | Type | Description |
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
@@ -475,8 +352,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   </Accordion>
   <Accordion title="contracts">
     One row per contract, the agreement that bills a customer with the product catalog. Contracts are not deleted, they are terminated or canceled.
-
-    Product catalog only: empty for organizations billing with plans and subscriptions.
 
     | Column | Type | Description |
     | --- | --- | --- |
@@ -509,28 +384,24 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
 
 <AccordionGroup>
   <Accordion title="daily_usages">
-    One row per subscription, or per contract rate card, for each day with usage.
+    One row per contract rate card on a metered product, for each day with usage.
 
-    Columns for the product catalog come after the original columns. A row holds the usage of either a subscription or a contract.
-
-    | Column | Type | Description |
+        | Column | Type | Description |
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization the daily usage belongs to, assigned by Lago. |
     | `lago_id` | string | Unique identifier of the daily usage record, assigned by Lago. |
     | `from_datetime` | timestamp | Start of the billing period the usage belongs to, in UTC. |
     | `refreshed_at` | timestamp | Date and time the usage was computed, in UTC. |
     | `to_datetime` | timestamp | End of the billing period the usage belongs to, in UTC. |
-    | `daily_usage` | json | Usage accumulated since the start of the billing period, as an object with the keys `from_datetime`, `to_datetime`, `issuing_date`, `currency`, `amount_cents`, `taxes_amount_cents`, `total_amount_cents`, `lago_invoice_id` and `charges_usage`. For a contract, its single `charges_usage` entry references a contract rate card, a rate card and a product instead of a charge. |
+    | `daily_usage` | json | Usage accumulated since the start of the billing period, as an object with the keys `from_datetime`, `to_datetime`, `issuing_date`, `currency`, `amount_cents`, `taxes_amount_cents`, `total_amount_cents`, `lago_invoice_id` and `charges_usage`. Its single `charges_usage` entry references the contract rate card, the rate card and the product. |
     | `daily_usage_date` | date | Day the usage is recorded for. |
     | `daily_usage_diff` | json | Usage added on this day only, with the same structure as `daily_usage`. It is the difference with the previous daily usage of the same billing period, or the full usage when there is none. |
     | `created_at` | timestamp | Date and time the record was created, in UTC. |
     | `updated_at` | timestamp | Date and time the record was last updated, in UTC. |
     | `lago_customer_id` | string | Unique identifier of the customer the usage belongs to, assigned by Lago. |
-    | `lago_subscription_id` | string | Unique identifier of the subscription the usage belongs to, assigned by Lago. It is empty for contract usage. Plans and subscriptions only. |
-    | `external_subscription_id` | string | Unique identifier of the subscription in your application. It is empty for contract usage. Plans and subscriptions only. |
-    | `lago_contract_id` | string | Unique identifier of the contract the usage belongs to, assigned by Lago. It is empty for subscription usage. Product catalog only. |
-    | `external_contract_id` | string | Unique identifier of the contract in your application. It is empty for subscription usage. Product catalog only. |
-    | `lago_contract_rate_card_id` | string | Unique identifier of the contract rate card the usage belongs to, assigned by Lago. It is empty for subscription usage. Product catalog only. |
+    | `lago_contract_id` | string | Unique identifier of the contract the usage belongs to, assigned by Lago. |
+    | `external_contract_id` | string | Unique identifier of the contract in your application. |
+    | `lago_contract_rate_card_id` | string | Unique identifier of the contract rate card the usage belongs to, assigned by Lago. |
 
   </Accordion>
 </AccordionGroup>
@@ -541,22 +412,18 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   <Accordion title="fees">
     One row per fee.
 
-    Columns for the product catalog come after the original columns. To link invoices to contracts, use `lago_invoice_id` with `lago_contract_id` and `lago_contract_rate_card_id`.
+    To link invoices to contracts, use `lago_invoice_id` with `lago_contract_id` and `lago_contract_rate_card_id`.
 
     | Column | Type | Description |
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization the fee belongs to, assigned by Lago. |
     | `lago_id` | string | Unique identifier of the fee, assigned by Lago. |
-    | `lago_charge_id` | string | Unique identifier of the charge the fee belongs to, assigned by Lago. It is empty for fees that are not charge fees. Plans and subscriptions only. |
-    | `lago_fixed_charge_id` | string | Unique identifier of the fixed charge the fee belongs to, assigned by Lago. It is empty for fees that are not fixed charge fees. Plans and subscriptions only. |
-    | `lago_charge_filter_id` | string | Unique identifier of the charge filter the fee belongs to, assigned by Lago. It is empty when the fee is not tied to a charge filter. Plans and subscriptions only. |
     | `lago_invoice_id` | string | Unique identifier of the invoice the fee belongs to, assigned by Lago. It is empty for fees that are not attached to an invoice, such as pay-in-advance fees that are not invoiced. |
-    | `lago_subscription_id` | string | Unique identifier of the subscription the fee belongs to, assigned by Lago. It is empty for fees that are not tied to a subscription. Plans and subscriptions only. |
-    | `lago_customer_id` | string | Unique identifier of the customer the fee belongs to, assigned by Lago. It comes from the subscription, or from the contract for contract fees, and is empty when the fee has neither. |
-    | `item` | json | Item attached to the fee, as an object with the keys `type`, `code`, `name`, `description`, `invoice_display_name`, `filters`, `lago_item_id`, `item_type` and `grouped_by`. `type` is `charge`, `add_on`, `subscription`, `credit`, `commitment`, `fixed_charge`, `product` or `unknown`, and `item_type` is `billable_metric`, `add_on`, `wallet_transaction`, `product` or `subscription`. |
+    | `lago_customer_id` | string | Unique identifier of the customer the fee belongs to, assigned by Lago. For contract fees it comes from the contract. |
+    | `item` | json | Item attached to the fee, as an object with the keys `type`, `code`, `name`, `description`, `invoice_display_name`, `filters`, `lago_item_id`, `item_type` and `grouped_by`. `type` is `product` for contract fees, and `item_type` is `product`. |
     | `pay_in_advance` | boolean | Whether the fee was paid in advance (`true`) or in arrears at the end of the period (`false`). |
     | `amount_cents` | bigint | Amount of the fee, excluding taxes, in cents. |
-    | `invoiceable` | boolean | Whether the fee is included on an invoice. For charge fees it comes from the charge, for product fees from whether the rate card is displayed on invoices. It is empty for other fee types. |
+    | `invoiceable` | boolean | Whether the fee is included on an invoice. For product fees it comes from whether the rate card is displayed on invoices. It is empty for other fee types. |
     | `taxes_amount_cents` | bigint | Tax amount of the fee, in cents. |
     | `taxes_precise_amount_cents` | decimal | Tax amount of the fee, in cents, with full precision. |
     | `taxes_rate` | float | Tax rate applied to the fee. |
@@ -577,14 +444,14 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
     | `refunded_at` | timestamp | Date and time the payment of the fee was refunded, in UTC. |
     | `amount_details` | json | Details used to compute the fee amount, such as the units and amounts of each tier or package, depending on the pricing model. |
     | `updated_at` | timestamp | Date and time the fee was last updated, in UTC. |
-    | `from_date` | string | Start of the period the fee covers, as an ISO 8601 timestamp in text form. For charge and fixed charge fees it is the start of their own billing period. |
-    | `to_date` | string | End of the period the fee covers, as an ISO 8601 timestamp in text form. For charge and fixed charge fees it is the end of their own billing period. |
-    | `lago_contract_id` | string | Unique identifier of the contract the fee was billed for, assigned by Lago. It is empty for fees that do not come from a contract. Product catalog only. |
-    | `lago_contract_rate_card_id` | string | Unique identifier of the contract rate card the fee was billed from, assigned by Lago. It is empty for fees that do not come from a contract. Product catalog only. |
-    | `lago_rate_card_rate_id` | string | Unique identifier of the rate card rate used to price the fee, assigned by Lago. It is empty for fees that are not product fees. Product catalog only. |
-    | `lago_product_filter_id` | string | Unique identifier of the product filter the fee belongs to, assigned by Lago. It is empty when the fee is not tied to a product filter. Product catalog only. |
-    | `lago_product_id` | string | Unique identifier of the product the fee was billed for, assigned by Lago. It comes from the rate card of the fee's rate and is empty for fees that are not product fees. Product catalog only. |
-    | `lago_rate_override_id` | string | Unique identifier of the rate override used to price the fee, assigned by Lago. A rate override replaces the pricing of a rate card rate. It is empty when no override applies. Product catalog only. |
+    | `from_date` | string | Start of the period the fee covers, as an ISO 8601 timestamp in text form. |
+    | `to_date` | string | End of the period the fee covers, as an ISO 8601 timestamp in text form. |
+    | `lago_contract_id` | string | Unique identifier of the contract the fee was billed for, assigned by Lago. It is empty for fees that do not come from a contract. |
+    | `lago_contract_rate_card_id` | string | Unique identifier of the contract rate card the fee was billed from, assigned by Lago. It is empty for fees that do not come from a contract. |
+    | `lago_rate_card_rate_id` | string | Unique identifier of the rate card rate used to price the fee, assigned by Lago. It is empty for fees that are not product fees. |
+    | `lago_product_filter_id` | string | Unique identifier of the product filter the fee belongs to, assigned by Lago. It is empty when the fee is not tied to a product filter. |
+    | `lago_product_id` | string | Unique identifier of the product the fee was billed for, assigned by Lago. It comes from the rate card of the fee's rate and is empty for fees that are not product fees. |
+    | `lago_rate_override_id` | string | Unique identifier of the rate override used to price the fee, assigned by Lago. A rate override replaces the pricing of a rate card rate. It is empty when no override applies. |
 
   </Accordion>
   <Accordion title="invoice_settlements">
@@ -605,28 +472,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
     | `updated_at` | timestamp | Date and time the settlement was last updated, in UTC. |
 
   </Accordion>
-  <Accordion title="invoice_subscriptions">
-    One row per subscription billed on an invoice.
-
-    Plans and subscriptions only: empty for organizations billing with the product catalog.
-
-    | Column | Type | Description |
-    | --- | --- | --- |
-    | `organization_id` | string | Unique identifier of the organization the record belongs to, assigned by Lago. |
-    | `lago_id` | string | Unique identifier of the invoice subscription record, assigned by Lago. |
-    | `lago_invoice_id` | string | Unique identifier of the invoice, assigned by Lago. |
-    | `lago_regenerated_invoice_id` | string | Unique identifier of the invoice that replaced this invoice after it was voided and regenerated, assigned by Lago. It is empty when the invoice was not regenerated. |
-    | `lago_subscription_id` | string | Unique identifier of the subscription billed on the invoice, assigned by Lago. |
-    | `created_at` | timestamp | Date and time the record was created, in UTC. |
-    | `updated_at` | timestamp | Date and time the record was last updated, in UTC. |
-    | `from_datetime` | timestamp | Start of the subscription period billed on the invoice, in UTC. |
-    | `to_datetime` | timestamp | End of the subscription period billed on the invoice, in UTC. |
-    | `charges_from_datetime` | timestamp | Start of the period billed for the subscription's usage-based charges, in UTC. |
-    | `charges_to_datetime` | timestamp | End of the period billed for the subscription's usage-based charges, in UTC. |
-    | `timestamp` | timestamp | Billing date and time used to generate the invoice for the subscription, in UTC. |
-    | `invoicing_reason` | string | Why the subscription was billed on the invoice. Possible values are `subscription_starting`, `subscription_periodic`, `subscription_terminating`, `in_advance_charge`, `in_advance_charge_periodic` or `progressive_billing`. |
-
-  </Accordion>
   <Accordion title="invoices">
     One row per invoice.
 
@@ -640,7 +485,7 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
     | `issuing_date` | timestamp | Date when the invoice was issued. |
     | `payment_due_date` | timestamp | Payment due date of the invoice. |
     | `net_payment_term` | integer | Number of days between the issuing date and the payment due date of the invoice. |
-    | `invoice_type` | string | Type of invoice. Possible values are `subscription`, `add_on`, `credit`, `one_off`, `advance_charges`, `progressive_billing` or `contract`. |
+    | `invoice_type` | string | Type of invoice. `contract` for the invoice of a Contract billing period, `advance_charges` for an invoice grouping fees paid in advance. |
     | `status` | string | Status of the invoice. Possible values are `draft`, `finalized`, `voided`, `failed`, `pending` or `deleted`. Deleted invoices are kept with the `deleted` status so the deletion reaches your warehouse. |
     | `payment_status` | string | Status of the payment associated with the invoice. Possible values are `pending`, `succeeded` or `failed`. |
     | `payment_dispute_lost_at` | timestamp | Date when the payment dispute was lost. It is empty until a dispute is lost on the invoice. |
@@ -648,7 +493,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
     | `currency` | string | Currency of the invoice. |
     | `fees_amount_cents` | bigint | Total amount of all fees on the invoice, in cents. |
     | `taxes_amount_cents` | bigint | Total tax amount of the invoice, in cents. |
-    | `progressive_billing_credit_amount_cents` | bigint | Usage already billed on previous progressive billing invoices and deducted from this invoice, in cents. It only applies to `progressive_billing` and `subscription` invoices. |
     | `coupons_amount_cents` | bigint | Total amount discounted by coupons on the invoice, in cents. |
     | `credit_notes_amount_cents` | bigint | Total amount discounted by credit notes on the invoice, in cents. |
     | `sub_total_excluding_taxes_amount_cents` | bigint | Subtotal of the invoice excluding taxes, in cents. How it is computed depends on `version_number`. |
@@ -876,7 +720,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
     | `reusable` | boolean | When `true`, the coupon can be applied several times to the same customer. |
     | `limited_plans` | boolean | When `true`, the coupon only applies to specific plans. |
     | `limited_billable_metrics` | boolean | When `true`, the coupon only applies to specific billable metrics. |
-    | `lago_plan_ids` | json | JSON array of the unique identifiers of the plans the coupon is limited to, assigned by Lago. Empty array when the coupon is not limited to plans. Plans and subscriptions only. |
     | `lago_billable_metrics_ids` | json | JSON array of the unique identifiers of the billable metrics the coupon is limited to, assigned by Lago. Empty array when the coupon is not limited to billable metrics. |
     | `created_at` | timestamp | Date and time the coupon was created, in UTC. |
     | `expiration` | string | Type of expiration of the coupon: `no_expiration` or `time_limit`. |
@@ -982,8 +825,7 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
     | `lago_id` | string | Unique identifier of the plan tax, assigned by Lago. |
-    | `lago_plan_id` | string | Unique identifier of the plan, assigned by Lago. Empty when the tax is applied to a catalog plan. Plans and subscriptions only. |
-    | `lago_catalog_plan_id` | string | Unique identifier of the catalog plan, assigned by Lago. Empty when the tax is applied to a plan. Product catalog only. |
+    | `lago_catalog_plan_id` | string | Unique identifier of the catalog plan, assigned by Lago. Empty when the tax is applied to a plan. |
     | `lago_tax_id` | string | Unique identifier of the tax, assigned by Lago. |
     | `created_at` | timestamp | Date and time the row was created, in UTC. |
     | `updated_at` | timestamp | Date and time the row was last updated, in UTC. |
@@ -991,8 +833,6 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
   </Accordion>
   <Accordion title="rate_cards_taxes">
     One row per tax applied to a rate card.
-
-    Product catalog only: empty for organizations billing with plans and subscriptions.
 
     | Column | Type | Description |
     | --- | --- | --- |
@@ -1041,15 +881,13 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
 
   </Accordion>
   <Accordion title="entitlement_entitlements">
-    One row per feature granted to a plan or to a single subscription, including deleted entitlements.
+    One row per feature granted, including deleted entitlements.
 
     | Column | Type | Description |
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
     | `lago_id` | string | Unique identifier of the entitlement, assigned by Lago. |
     | `lago_entitlement_feature_id` | string | Unique identifier of the feature granted, assigned by Lago. |
-    | `lago_plan_id` | string | Unique identifier of the plan the entitlement belongs to, assigned by Lago. Empty for an entitlement set on a single subscription or on a product catalog plan. Plans and subscriptions only. |
-    | `lago_subscription_id` | string | Unique identifier of the subscription the entitlement belongs to, assigned by Lago. Set when the entitlement overrides the plan for a single subscription, empty otherwise. Plans and subscriptions only. |
     | `deleted_at` | timestamp | Date and time the entitlement was deleted, in UTC. Empty while the entitlement exists. |
     | `created_at` | timestamp | Date and time the entitlement was created, in UTC. |
     | `updated_at` | timestamp | Date and time the entitlement was last updated, in UTC. |
@@ -1076,7 +914,7 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
 
 <AccordionGroup>
   <Accordion title="usage_monitoring_alert_thresholds">
-    One row per threshold of a subscription or wallet alert.
+    One row per alert threshold.
 
     | Column | Type | Description |
     | --- | --- | --- |
@@ -1091,15 +929,14 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
 
   </Accordion>
   <Accordion title="usage_monitoring_triggered_alerts">
-    One row per time a subscription or wallet alert was triggered.
+    One row per time an alert was triggered.
 
     | Column | Type | Description |
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
     | `lago_id` | string | Unique identifier of the triggered alert, assigned by Lago. |
     | `lago_alert_id` | string | Unique identifier of the alert, assigned by Lago. |
-    | `lago_subscription_id` | string | Unique identifier of the subscription, assigned by Lago. Empty when the alert is attached to a wallet. Plans and subscriptions only. |
-    | `lago_wallet_id` | string | Unique identifier of the wallet, assigned by Lago. Empty when the alert is attached to a subscription. |
+    | `lago_wallet_id` | string | Unique identifier of the wallet, assigned by Lago. Empty when the alert is not attached to a wallet. |
     | `current_value` | decimal | Value checked against the thresholds when the alert was triggered. |
     | `previous_value` | decimal | Value retrieved during the previous check of the alert. |
     | `crossed_thresholds` | json | JSON array of the threshold lines crossed since the previous check. Each item holds `code`, `value` and `recurring`; a recurring threshold can appear several times. |
@@ -1141,7 +978,7 @@ This page lists every table and column that [Lago Data Pipeline](/v2/integration
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
     | `lago_id` | string | Unique identifier of the deletion record, assigned by Lago. |
-    | `table_name` | string | Table the deleted record belonged to: `fees`, `fees_taxes`, `invoice_subscriptions`, `invoices_taxes`, `credit_notes_taxes`, `billing_entities_taxes`, `customers_taxes`, `rate_cards_taxes`, `plans_taxes` or `contract_rate_cards_terms`. |
+    | `table_name` | string | Table the deleted record belonged to: `fees`, `fees_taxes`, `invoices_taxes`, `credit_notes_taxes`, `billing_entities_taxes`, `customers_taxes`, `rate_cards_taxes`, `plans_taxes` or `contract_rate_cards_terms`. |
     | `lago_record_id` | string | Unique identifier of the deleted record, matching its `lago_id` in `table_name`. |
     | `deleted_at` | timestamp | Date and time the record was deleted, in UTC. |
     | `created_at` | timestamp | Date and time the row was created, in UTC. |

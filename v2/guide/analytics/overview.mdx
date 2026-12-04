@@ -1,0 +1,96 @@
+---
+title: "Billing analytics: read revenue, usage and invoice reports"
+sidebarTitle: "Overview"
+description: "How Lago's billing reports count Contracts, what the numbers mean, how to filter them, and when they update."
+keywords: ["Lago", "analytics", "reports", "Contract", "MRR", "revenue streams"]
+---
+
+Lago's reports answer the everyday finance questions. What did we bill? What did we collect? What is still owed? What is our run rate?
+
+This page covers the rules that apply to every report. Each report then has its own page with the exact definition of every number on it.
+
+## Contracts in the reports
+
+Every report counts your Contracts. This is how a Contract maps to what you see.
+
+| In the dashboard | For a Contract |
+| --- | --- |
+| **Contracts** tab | Each Contract counts as one item |
+| **Plan** and **Plan code** | The Contract's [Plan](/v2/guide/plans/overview). A Contract created without a Plan is grouped under **Custom contract**, plan code `custom_contract`, one per currency |
+| **Contract ext. ID** filter | The Contract's `external_id` |
+| **Currency** | The Plan's currency, else the customer's currency, else the organization's default currency |
+| **Invoice type** | `contract` |
+
+## The reports
+
+<CardGroup cols={2}>
+    <Card title="Contracts" href="/v2/guide/analytics/contracts/active">
+        How many Contracts are active, how many started, how many ended.
+    </Card>
+    <Card title="Revenue streams" href="/v2/guide/analytics/revenue/revenue-streams">
+        What you charged, what you gave back, what you kept.
+    </Card>
+    <Card title="MRR" href="/v2/guide/analytics/revenue/mrr">
+        Your recurring run rate, and what moved it up or down.
+    </Card>
+    <Card title="Usage" href="/v2/guide/analytics/usage">
+        What customers consumed, including consumption not yet invoiced.
+    </Card>
+    <Card title="Cash collection" href="/v2/guide/analytics/cash-collection/payments">
+        Payment attempts, why they fail, and what payment requests recover.
+    </Card>
+    <Card title="Invoices" href="/v2/guide/analytics/invoices">
+        What you invoiced, what state it is in, and what is overdue.
+    </Card>
+</CardGroup>
+
+## How to read a number
+
+Every chart shows one of three kinds of value. Each report page labels its charts this way.
+
+| Label | What it is |
+| --- | --- |
+| 💰 **Money** | An amount of money, in the currency you billed in. Each page says whether tax is in or out. |
+| 🔢 **Billing units** | Usage units: API calls, gigabytes, seats. Not money. |
+| #️⃣ **Count** | A number of things: invoices, Contracts, payment attempts. |
+
+Charts also behave in one of three ways. That tells you what a single point covers, and what changing the date range does to it.
+
+| Behavior | Think of it as | What one point is | When you widen the date range |
+| --- | --- | --- | --- |
+| **Balance** | Your bank account | The whole total as it stood on that date, not what that period added | You get more history. The last point is the total at the end of the range, so that is the point to read |
+| **Activity** | Your bank statement | What happened during that period | The chart covers a longer stretch, so the amounts it reports cover more |
+| **Photo of today** | A photo taken right now | The situation as it stands today | Nothing changes, on purpose |
+
+## Currency
+
+Lago reports every amount in the currency you billed in. It never converts one currency into another.
+
+<Warning>
+**Filter to one currency before quoting a total.** If a chart mixes currencies, or if you remove Currency from the Breakdown, dollars and euros are added into one number that means nothing. Filter to one currency, or break the chart down by currency.
+</Warning>
+
+## When the numbers update
+
+Most reports update once a day, overnight. An invoice you finalize today shows up tomorrow.
+
+For a same-day check, use the Contract and invoice views in the app instead.
+
+## Who is left out
+
+Two groups are excluded from the revenue reports, on purpose:
+
+- **Partner accounts** are left out of [Revenue streams](/v2/guide/analytics/revenue/revenue-streams), [MRR](/v2/guide/analytics/revenue/mrr) and [Usage](/v2/guide/analytics/usage). They are still counted on Contracts, Cash collection and Invoices.
+- **Self-billed invoices** are left out of Revenue streams and MRR. They still appear on [Invoices](/v2/guide/analytics/invoices).
+
+## Exports and extensions
+
+Any chart or table exports to CSV, JSON or Excel, with your filters applied, so the file matches the screen.
+
+Your engineering team can pull the underlying billing records through the [Lago API](/v2/api-reference/intro). For a line-by-line file of what was billed, see [Export invoices](/v2/guide/invoicing/export).
+
+## Not in the Contracts version yet
+
+- **Credit ledgers.** The tab exists on the dashboard. Wallets and prepaid credits are not documented for Contracts yet, so this version has no page for it.
+- **Forecasted usage.** The forecast is built from plan charges. Contracts are not part of it yet.
+- **Revenue recognition.** These reports show billing activity: what you invoiced, collected and consumed. They are not earned revenue, and they will not match a revenue schedule line for line.
