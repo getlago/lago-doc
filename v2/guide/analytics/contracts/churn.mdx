@@ -1,0 +1,94 @@
+---
+title: "Churn"
+description: "How Lago counts Contracts that ended, and how to tell a lost customer from a lost Contract."
+keywords: ["Lago", "analytics", "churn", "Contract", "terminated"]
+---
+
+How many Contracts did we lose? This report counts every terminated Contract, dated on the day it ended.
+
+It lives on **Analytics > Subscriptions & contracts > Churn**. Contracts and subscriptions are counted together. See [Contracts in the reports](/v2/guide/analytics/overview#contracts-in-the-reports) to isolate them.
+
+## What's on this dashboard
+
+Four charts. All of them count Contracts that ended, and all are **activity**: each value covers the period it sits in.
+
+| Chart | What it answers |
+| --- | --- |
+| Over time | How many ended, split churn against plan changes? |
+| By day | Which weekday do Contracts end on? |
+| By plan | Which Plans am I losing? Plan changes are left out |
+| Details | Which exact Contracts, and why? |
+
+Everything here is dated on the Contract's `terminated_at`.
+
+## Churn
+
+A terminated Contract. **Every Contract termination counts as churn.** A Contract is never linked to a replacement, so it never counts as a plan change.
+
+| | Counted? | If not, where is it? |
+| --- | --- | --- |
+| You ended an `active` Contract | ✅ Yes | |
+| It reached its scheduled `ended_at` | ✅ Yes | |
+| The customer signed a new Contract after this one | ✅ Yes | The new one is a fresh start on [New Contracts](/v2/guide/analytics/contracts/new) |
+| A `pending` Contract you `canceled` | ❌ No | It never started, so it never counts |
+
+See [End or cancel a Contract](/v2/guide/contracts/end-or-cancel) for how each ending is triggered.
+
+## Plan changes
+
+The plan change line applies to subscriptions only. It stays at zero for Contracts.
+
+<Warning>
+**Losing a Contract is not losing a customer.** A customer who ends one of three Contracts appears here and is still your customer. The Details table has a column for exactly this: whether the customer kept another active subscription or Contract.
+</Warning>
+
+## Reading the Details table
+
+| Column | What it tells you |
+| --- | --- |
+| Days alive | How long the Contract ran, start to termination |
+| Termination category | `churn` for every Contract |
+| Churn type | `scheduled end` when the Contract ended on or after its `ended_at`. `manual termination` when you ended it earlier, or it had no `ended_at` |
+| Customer still active | Whether the customer still has another active subscription or Contract |
+| Next plan | Empty for Contracts |
+
+## Filters
+
+| Filter | What it does |
+| --- | --- |
+| Date range | Keeps terminations inside the period |
+| Currency | Keeps one billing currency |
+| Country | Keeps customers in one country |
+| Customers | Keeps one or more named customers |
+| Customer type | Keeps companies or individuals |
+| Plan code | Keeps terminations on one Plan. Use `custom_contract` for Contracts without a Plan |
+| Subscription or contract ext. ID | Isolates a single Contract by its `external_id` |
+| Customer has tax ID | Keeps customers with, or without, a tax ID on file |
+
+⚠️ There is no granularity selector here. The trend is always monthly.
+
+## What's not included (for now)
+
+- **Money.** This counts Contracts, never the revenue lost. For that, read Churn and Contraction in [MRR](/v2/guide/analytics/revenue/mrr).
+- **A customer churn rate.** The report counts Contracts. Use the customer-still-active column to work out how many customers you truly lost.
+- **Weekly or daily trends.** The trend chart is monthly only.
+
+## Common questions
+
+<AccordionGroup>
+<Accordion title="A customer replaced their Contract with a new one. Is that churn?">
+Here, yes: one termination, and a fresh start on [New Contracts](/v2/guide/analytics/contracts/new). [MRR](/v2/guide/analytics/revenue/mrr) also reads the two Contracts separately: the old one removes its MRR, the new one adds its own. They are never netted as one upgrade.
+</Accordion>
+
+<Accordion title="Does this match MRR churn?">
+Not line for line. This page counts Contracts, MRR measures money. An ending that leaves the customer with other recurring revenue in that currency is churn here, but contraction in MRR.
+</Accordion>
+
+<Accordion title="How many customers did we actually lose?">
+Filter Details on churn, then check the customer-still-active column. A customer who ended one of several Contracts is not a lost customer.
+</Accordion>
+
+<Accordion title="A Contract reached its ended_at. Is that churn?">
+Yes. The Details table labels it a scheduled end rather than a manual termination. Both reduce your base.
+</Accordion>
+</AccordionGroup>

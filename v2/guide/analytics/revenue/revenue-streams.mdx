@@ -1,0 +1,108 @@
+---
+title: "Revenue streams"
+description: "What you charged on Contracts, what you gave back, and what you kept."
+keywords: ["Lago", "analytics", "revenue streams", "Contract", "gross revenue"]
+---
+
+Where does my revenue come from, and what am I giving away? This report is built like a small income statement: what you charged, minus what reduced it, equals what you kept.
+
+It lives on **Analytics > Revenue > Revenue streams**.
+
+## What's on this dashboard
+
+Two charts. Both show 💰 money excluding tax, and both are **activity**: each value covers the period it sits in.
+
+| Chart | What it answers |
+| --- | --- |
+| Revenue streams overview | What did I charge and give back, month by month? |
+| Revenue streams details | The same numbers as a table, in three sections: gross, contra, net |
+
+Only **finalized invoices** count. Nothing else on this page moves until an invoice is finalized.
+
+<Note>
+**Each amount lands on the day the fee was created.** That is usually the invoice day, but not always. When it differs, this report and [Invoices](/v2/guide/analytics/invoices) put the same money in different months.
+</Note>
+
+## Gross revenue
+
+Everything you charged for, before anything was taken off. A Contract invoice carries one product fee per billed [Rate Card](/v2/guide/rate-cards/overview). The product's type decides the revenue stream.
+
+| | Counted? | As |
+| --- | --- | --- |
+| A fee on a [fixed product](/v2/guide/product-catalog/fixed-products) | ✅ Yes | **Subscription fee** |
+| A fee on a [metered product](/v2/guide/product-catalog/metered-products) | ✅ Yes | **Usage-based fee** |
+| A [spending minimum](/v2/guide/rate-cards/spending-minimums) true-up | ✅ Yes | The same stream as the product it belongs to |
+| Taxes | ❌ No | [Invoices](/v2/guide/analytics/invoices) |
+| Anything on a draft, voided, failed or pending invoice | ❌ No | [Invoices](/v2/guide/analytics/invoices) |
+| Partner accounts and self-billed invoices | ❌ No | Left out on purpose |
+
+The **Commitment fee** and **One-off fee** streams come from subscription features. They stay at zero for Contract invoices.
+
+## Contra revenue
+
+Contra revenue = everything that reduced what you charged. It is drawn below zero, so the chart reads like a statement: charged, minus given back, equals kept.
+
+| | Counted? | If not, where is it? |
+| --- | --- | --- |
+| **Credit notes** applied against the invoice | ✅ Yes | |
+| Failed payments and unpaid invoices. This is what you charged, not what you collected | ❌ No | [Payments](/v2/guide/analytics/cash-collection/payments) |
+
+The other contra lines, **Coupons**, **Prepaid credits**, **Free credits** and **Progressive billing**, come from subscription features. Contract invoices do not apply them, so those lines stay at zero for Contracts.
+
+## Net revenue
+
+Gross revenue minus contra revenue.
+
+It appears only in the details table, as a single line. It is deliberately kept out of the stacked chart, because stacking it next to gross and contra would count the same money twice.
+
+<Warning>
+**Splitting contra revenue by Plan or customer is an estimate.** Credit notes sit on the invoice, not on the Contract. When one invoice covers several Contracts, those amounts are divided evenly across them. Gross revenue is exact, because a fee belongs to one Contract.
+</Warning>
+
+## Filters
+
+| Filter | What it does |
+| --- | --- |
+| Date range | Sets the period. With nothing set, the report shows the last 12 months |
+| Granularity | Sets the bar width: day, week or month |
+| Breakdown | Cuts the report by Revenue type, Revenue stream, Currency, Customer or Plan |
+| Currency | Keeps one billing currency |
+| Country | Keeps customers in one country |
+| Customers | Keeps one or more named customers |
+| Customer type | Keeps companies or individuals |
+| Plan code | Keeps revenue from one Plan. Use `custom_contract` for Contracts without a Plan |
+| Subscription or contract ext. ID | Isolates a single Contract by its `external_id` |
+| Customer has tax ID | Keeps customers with, or without, a tax ID on file |
+
+⚠️ Remove Currency from the Breakdown and dollars, euros and yen are added into one number. Filter to one currency before quoting a total.
+
+## What's not included (for now)
+
+- **Taxes.** Every line is net of tax. Invoice totals with tax are on [Invoices](/v2/guide/analytics/invoices).
+- **Draft, voided, failed and pending invoices.** Only finalized invoices count. [Voiding](/v2/guide/invoicing/void) an old invoice removes it, so a closed month can fall later.
+- **Partner accounts and self-billed invoices.**
+- **Usage that has not been invoiced.** It has no fee yet. See [Usage](/v2/guide/analytics/usage).
+
+## Common questions
+
+<AccordionGroup>
+<Accordion title="Why doesn't this match the invoiced amount on the Invoices dashboard?">
+Three reasons. The dates differ: here each amount lands on the day the fee was created, there on the invoice's issuing date. Tax differs: this page is net of tax, invoice totals include it. And reductions differ: here credit notes are a separate line, an invoice total already has them applied.
+</Accordion>
+
+<Accordion title="Where does a fixed product's fee go?">
+Into the subscription fee stream. A fixed product bills a set amount per period, which is what that stream measures. Metered products go into the usage-based fee stream.
+</Accordion>
+
+<Accordion title="We voided an invoice from last quarter. What happens?">
+It leaves the report, so last quarter's gross, contra and net all fall overnight. These charts always show today's state of the invoice.
+</Accordion>
+
+<Accordion title="Why is a credit note contra revenue instead of reducing gross?">
+So you can see both figures. Gross stays as charged, the credit note gets its own line, and net is what remains. A [credit note](/v2/guide/invoicing/credit-notes/overview) issued later lands in the later month, not in the month of the original invoice.
+</Accordion>
+
+<Accordion title="Why is usage revenue here lower than the consumption revenue on the Usage dashboard?">
+Because [Usage](/v2/guide/analytics/usage) counts consumption whether or not it has been invoiced. Consumption from an open billing period has no fee yet.
+</Accordion>
+</AccordionGroup>

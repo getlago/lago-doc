@@ -1,0 +1,89 @@
+---
+title: "New Contracts"
+description: "How Lago counts Contract starts, and why every Contract start is fresh."
+keywords: ["Lago", "analytics", "new Contracts", "Contract"]
+---
+
+How many Contracts did we start this month? This report counts them, dated on the day each one started.
+
+It lives on **Analytics > Subscriptions & contracts > New subscriptions & contracts**. Contracts and subscriptions are counted together. See [Contracts in the reports](/v2/guide/analytics/overview#contracts-in-the-reports) to isolate them.
+
+## What's on this dashboard
+
+Four charts. All of them count starts, and all are **activity**: each value covers the period it sits in.
+
+| Chart | What it answers |
+| --- | --- |
+| Over time | How many starts, split fresh against plan changes? |
+| By day | Which weekday do Contracts start on? |
+| By plan | Which Plans are they starting on? |
+| Details | Which exact starts? |
+
+Everything here is dated on the Contract's `started_at`.
+
+## Fresh starts
+
+A start with nothing behind it. **Every Contract start is fresh.** A Contract is never linked to an earlier one, so it never counts as a plan change.
+
+| | Counted? | If not, where is it? |
+| --- | --- | --- |
+| A Contract that reached `active` | ✅ Yes | |
+| A Contract that started and was later terminated | ✅ Yes, on its start date | |
+| A customer who ended a Contract and signed a new one | ✅ Yes | |
+| A `pending` Contract | ❌ No | It appears on its start date |
+| A Contract `canceled` before it started | ❌ No | It never started |
+
+## Plan changes
+
+The plan change line applies to subscriptions only. It stays at zero for Contracts.
+
+To change what a Contract bills, you edit it or end it and create a new one. Editing does not create a start. Ending one Contract and creating another counts as one termination on [Churn](/v2/guide/analytics/contracts/churn) and one fresh start here.
+
+<Note>
+**A fresh start is not always a new customer.** A customer who ends a Contract and signs a new one adds a fresh start, but they were already yours. Check the customer column in Details before quoting new logos.
+</Note>
+
+## By day
+
+The same starts, plotted Sunday to Saturday. It answers "when do Contracts start", not "how many".
+
+## Filters
+
+| Filter | What it does |
+| --- | --- |
+| Date range | Keeps starts inside the period |
+| Currency | Keeps one billing currency |
+| Country | Keeps customers in one country |
+| Customers | Keeps one or more named customers |
+| Customer type | Keeps companies or individuals |
+| Plan code | Keeps starts on one Plan. Use `custom_contract` for Contracts without a Plan |
+| Subscription or contract ext. ID | Isolates a single Contract by its `external_id` |
+| Customer has tax ID | Keeps customers with, or without, a tax ID on file |
+
+⚠️ There is no granularity selector here. The trend is always monthly.
+
+## What's not included (for now)
+
+- **Money.** This counts starts, never the revenue they bring. For that, read New and Expansion in [MRR](/v2/guide/analytics/revenue/mrr).
+- **Future starts.** A `pending` Contract is counted on its start date, not before.
+- **Weekly or daily trends.** The trend chart is monthly only.
+
+## Common questions
+
+<AccordionGroup>
+<Accordion title="Why is the plan change line always zero for Contracts?">
+Plan changes are found by linking a new subscription to the one it replaced. Contracts carry no such link, so each Contract start is counted as fresh.
+</Accordion>
+
+<Accordion title="A customer ended a Contract and signed a new one. Where does it show?">
+As one termination on [Churn](/v2/guide/analytics/contracts/churn) and one fresh start here. In [MRR](/v2/guide/analytics/revenue/mrr), a new Contract for a customer who already has recurring revenue in that currency counts as expansion, not new.
+</Accordion>
+
+<Accordion title="I edited a Contract. Does it count as a start?">
+No. Editing a Contract keeps the same record and the same start date.
+</Accordion>
+
+<Accordion title="Does a pending Contract count?">
+No. It counts from the day it becomes `active`.
+</Accordion>
+</AccordionGroup>
