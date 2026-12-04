@@ -11,7 +11,7 @@ Build one billable flow from your application and prove the amount. Your first c
 
 <BetaNotice />
 
-The v2 setup follows one chain: billable metric → Product → Rate Card and Rates → Plan with applied Rate Cards → customer → Contract → events. Read [Contracts vs subscriptions](/v2/guide/introduction/contracts-vs-subscriptions) if your agent knows the v1 model. There are no subscriptions or plan charges in v2.
+The v2 setup follows one chain: billable metric → Product → Rate Card and Rates → Plan with applied Rate Cards → customer → Contract → events. Read [How v2 differs from v1](/v2/guide/introduction/contracts-vs-subscriptions) if your agent knows the v1 model. v2 has no plan charges.
 
 ## 1. Map billing in your application
 
@@ -42,7 +42,7 @@ Do not edit code or contact Lago.
 Once you agree on the billing plan, have your agent:
 
 - Map the app's customer and contract IDs to a Lago customer `external_id` and a Contract `external_id`.
-- Send usage server-side to [`POST /api/v2/events`](/v2/api-reference/events/create) or [`POST /api/v2/events/batch`](/v2/api-reference/events/batch), addressed with `external_contract_id`. v2 rejects `external_subscription_id` with a `422`.
+- Send usage server-side to [`POST /api/v2/events`](/v2/api-reference/events/create) or [`POST /api/v2/events/batch`](/v2/api-reference/events/batch), addressed with `external_contract_id`. v2 rejects the v1 identifier field with a `422`.
 - Test the example bill and a retry offline, without contacting Lago.
 - Keep current billing in place unless you agreed to change it. Review the diff and tests before any live write.
 
@@ -54,7 +54,7 @@ On retries, reuse the saved record's original `transaction_id` **and** `timestam
 Implement [approved billing plan] in this repository.
 - Map customer and contract IDs from app records.
 - Send usage server-side to POST /api/v2/events
-  with external_contract_id, never external_subscription_id.
+  addressed with external_contract_id.
 - Reuse transaction_id and timestamp on retry.
 - Test the example bill and duplicate delivery offline.
 - Keep current billing unchanged.
@@ -231,7 +231,7 @@ List untested invoice parts.
 | `lago` runs Docker Compose | Run `lago version`; remove a self-hosted shell alias shadowing the CLI. |
 | `lago v2` is not a command | Upgrade the CLI to 1.3.0 or later. |
 | Authentication or wrong organization | Run `lago doctor` and `lago whoami`; verify API host and key. |
-| `422` on an event | Send `external_contract_id`. v2 events do not accept `external_subscription_id`. |
+| `422` on an event | Address the event with `external_contract_id`, not the v1 identifier field. |
 | Event exists but usage is zero | Check the Contract status and start, `external_contract_id`, metric code, event timestamp, and aggregation property. An `external_contract_id` that matches no Contract is ingested and then skipped. |
 | A retry increases usage | Compare both the original `transaction_id` and `timestamp`. |
 | Usage or invoice differs from expected money | Check the active Rate and its `effective_from`, rate phases, [Contract overrides](/v2/guide/contracts/overrides), billing timing, billing interval, and taxes. |
