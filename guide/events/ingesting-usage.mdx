@@ -100,7 +100,7 @@ The guiding question: **what do you charge your customers for?** That's your eve
     - `remove`: Removes the unique value from the count. **Required** whenever you want to explicitly remove a unit.
 
     <Warning>
-      If your Lago organization uses the ClickHouse-based event pipeline (designed for high-volume processing), numeric values are stored with 26 decimal places, which caps them at approximately 1.70 × 10¹² (1,701,411,834,604). Currently, both the numeric value of an event property and the aggregated value of a billable metric over a billing period (for example, a Sum) must stay below this limit. Values above it overflow and may be reported as 0 or as an incorrect value in current usage and on invoices. The Postgres event store is not affected.
+      If your Lago organization uses the ClickHouse-based event pipeline (designed for high-volume processing), numeric values are stored with 26 decimal places, which caps them at approximately 1.70 × 10¹² (1,701,411,834,604). A single numeric property value must stay below this limit. Values above it overflow and may be reported as 0 or as an incorrect value in current usage and on invoices. The aggregated value of a billable metric over a billing period is not capped, because Lago widens the aggregation to a larger decimal type. The Postgres event store is not affected.
     </Warning>
 
   </Accordion>
@@ -240,7 +240,7 @@ The guiding question: **what do you charge your customers for?** That's your eve
       **Should you bill failed requests?** If you want to exclude 4xx/5xx responses, add a billable metric filter that only counts events where `status_code` is in the 200 range. Include `status_code` in every event either way. It is useful for analytics even if you don't price on it.
     </Tip>
 
-    **Volume consideration:** API platforms often have the highest event frequency. A platform serving 100M API calls/day generates ~1,150 events/sec. The REST API handles this easily. Above 10K requests/sec, consider Kafka or client-side pre-aggregation (one event per app per endpoint per hour).
+    **Volume consideration:** API platforms often have the highest event frequency. A platform serving 100M API calls/day generates ~1,150 events/sec. The REST API handles this volume. Above 10K requests/sec, consider Kafka or client-side pre-aggregation (one event per app per endpoint per hour).
   </Tab>
 
   <Tab title="Storage / CDN">
