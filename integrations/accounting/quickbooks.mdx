@@ -211,9 +211,9 @@ Note the following:
 | credit_note.item.precise_amount_cents | Amount (rounded as above) |
 | credit_note.taxes_amount_cents | TxnTaxDetail.TotalTax |
 
-<Warning>
-A Lago credit note number is its invoice number followed by `-CN` and a 3-digit sequence, for example `INV-001-CN001`. It is 6 characters longer than the invoice number. Lago refuses to sync a credit note whose number is longer than QuickBooks' 21-character limit, with the error `document_number_too_long`.
-</Warning>
+<Note>
+**Credit note numbers.** QuickBooks caps document numbers at 21 characters. A Lago credit note number is its invoice number followed by `-CN001`, so it is often longer. When it fits, Lago sends it as the QuickBooks number. When it doesn't, Lago sends no number: QuickBooks numbers the credit memo or refund receipt itself, or leaves the number empty if **Custom transaction numbers** is on (**Settings > Sales > Sales form content**). Either way, every credit memo and refund receipt carries `Credit note <number>` in its customer memo, so you can reconcile it with Lago.
+</Note>
 
 ## Payments synchronization
 If a Lago invoice is synced to QuickBooks, Lago syncs its succeeded payments in real time, manual payments and payment provider payments alike. Each payment becomes a QuickBooks payment applied to the invoice, so QuickBooks shows it as paid.
@@ -280,7 +280,7 @@ Whenever a sync fails, Lago notifies you through a [webhook message](/api-refere
 **Not retried, fix the cause then resync:**
 - A document QuickBooks refuses (`Validation error`, with QuickBooks' message);
 - A missing mapping (`invalid_mapping`) or a tax code that is not 0% (`tax_rate_must_be_zero`, `tax_code_not_found`);
-- A document number that is too long (`document_number_too_long`) or already used by another QuickBooks document (`number_conflict`);
+- An invoice number that is too long (`document_number_too_long`), or a document number already used by another QuickBooks document (`number_conflict`);
 - An unsupported currency (`unsupported_currency`);
 - An underpaid payment request (`payment_split_mismatch`); and
 - Invoices while "Automatically apply credits" is on.
