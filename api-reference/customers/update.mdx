@@ -60,7 +60,7 @@ curl --location --request POST "$LAGO_URL/api/v1/customers" \
 ```python Python
 from lago_python_client.client import Client
 from lago_python_client.exceptions import LagoApiError
-from lago_python_client.models import Customer, CustomerBillingConfiguration
+from lago_python_client.models import Customer, CustomerBillingConfiguration, Metadata, MetadataList
 
 client = Client(api_key='__YOUR_API_KEY__')
 
@@ -71,18 +71,18 @@ metadata_object = Metadata(
 )
 
 customer = Customer(
-  external_id="5eb02857-a71e-4ea2-bcf9-57d8885990ba",
+  external_id="5eb02857-a71e-4ea2-bcf9-57d3a41bc6ba",
   address_line1="5230 Penfield Ave",
   address_line2=None,
   city="Woodland Hills",
   currency="USD",
   country="US",
-  email="test@example.com",
+  email="dinesh@piedpiper.test",
   legal_name="Coleman-Blair",
   legal_number="49-008-2965",
   tax_identification_number="EU123456789",
   logo_url="http://hooli.com/logo.png",
-  name="Test Name",
+  name="Gavin Belson",
   phone="1-171-883-3711 x245",
   state="CA",
   timezone="Europe/Paris",
@@ -139,7 +139,7 @@ client.customers.create(
   },
   metadata: [
     {
-      key: 'Purchas Order',
+      key: 'Purchase Order',
       value: '123456789',
       display_in_invoice: true
     }
@@ -148,7 +148,7 @@ client.customers.create(
 )
 ```
 
-```js Node.js
+```js Javascript
 import { BillingConfigurationCustomer } from "lago-javascript-client";
 
 const customerObject = {
@@ -207,27 +207,27 @@ customerInput := &lago.CustomerInput{
     Country:                 "US",
     Currency:                "USD",
     State:                   "CA",
-    Zipcode:                 "75001",
+    Zipcode:                 "91364",
     LegalName:               "Coleman-Blair",
     LegalNumber:             "49-008-2965",
     TaxIdentificationNumber: "EU123456789",
-    Phone:                   "+330100000000",
+    Phone:                   "1-171-883-3711 x245",
     Timezone:                "Europe/Paris",
     URL:                     "http://hooli.com",
-    BillingConfiguration: &CustomerBillingConfigurationInput{
-    InvoiceGracePeriod: 3,
-    PaymentProvider: lago.PaymentProviderStripe,
-    ProviderCustomerID: "cus_123456789",
-    SyncWithProvider: true,
-    DocumentLocale: "fr"
+    BillingConfiguration: lago.CustomerBillingConfigurationInput{
+        InvoiceGracePeriod: 3,
+        PaymentProvider:    lago.PaymentProviderStripe,
+        ProviderCustomerID: "cus_12345",
+        SyncWithProvider:   true,
+        DocumentLocale:     "fr",
     },
-    Metadata: [
-    &CustomerMetadataInput{
-        Key: "Purchase Order",
-        Value: "123456789",
-        DisplayInInvoice: true
-    }
-    ]
+    Metadata: []lago.CustomerMetadataInput{
+        {
+            Key:              "Purchase Order",
+            Value:            "123456789",
+            DisplayInInvoice: true,
+        },
+    },
 }
 
 customer, err := lagoClient.Customer().Create(customerInput)
@@ -237,7 +237,7 @@ if err != nil {
 }
 
 // You can use the same input to update the customer
-customer, err := lagoClient.Customer().Update(customerInput)
+customer, err = lagoClient.Customer().Update(customerInput)
 if err != nil {
     // Error is *lago.Error
     panic(err)
