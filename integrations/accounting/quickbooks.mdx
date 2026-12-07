@@ -235,6 +235,16 @@ If a Lago invoice is synced to QuickBooks, Lago syncs its succeeded payments in 
 Payments have no manual resync. A payment that succeeds before its invoice is in QuickBooks waits: when the invoice syncs, Lago queues every unsynced succeeded payment of that invoice.
 </Info>
 
+## Voided invoices
+When you void a Lago invoice that is already in QuickBooks, Lago voids the QuickBooks invoice too, as long as invoice sync is on. QuickBooks sets every amount to 0 and keeps the invoice and its number.
+
+- **Paid invoices** are voided too. QuickBooks turns their payment into unapplied credit on the customer.
+- **Voids that generate a credit note** don't void the QuickBooks invoice. The credit notes sync as credit memos instead, and the QuickBooks invoice stays open.
+- **Credit notes applied before the void**: QuickBooks gives their credit memos the credit back, while Lago keeps those credit notes consumed. Check that credit on the customer in QuickBooks, especially if **Automatically apply credits** is on.
+- **Void and regenerate**: the regenerated invoice syncs as a new QuickBooks invoice.
+
+If QuickBooks refuses the void, Lago sends the error webhook and doesn't retry. Server errors and timeouts are retried a few times, then Lago sends the error webhook with the code `void_failed`. In both cases, void the invoice in QuickBooks by hand.
+
 ## Reconciliation
 Lago marks every document it creates in QuickBooks with a private note (the **Memo** field). Search QuickBooks for these notes to find the Lago object behind a transaction. Lago also uses them to avoid creating the same document twice when it retries a sync.
 
@@ -261,7 +271,6 @@ To turn it off, go to **Settings > Account and settings > Advanced > Automation*
 - Lago syncs amounts in currencies with up to 2 decimals. Other currencies are refused with the error `unsupported_currency`.
 
 ### What does not sync
-- Voided invoices: the QuickBooks invoice stays as it is.
 - Changes to an invoice or a credit note after it was synced.
 - Invoices, credit notes and payments of customers that are not linked to QuickBooks.
 - Self-billed invoices.
