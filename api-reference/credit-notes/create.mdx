@@ -46,13 +46,13 @@ item1 = Item(
 )
 
 item2 = Item(
-  fee="__LAGO_FEE_ID__",
+  fee_id="__LAGO_FEE_ID__",
   amount_cents=5,
 )
 
 credit_note = CreditNote(
-  lago_id="__LAGO_INVOICE_ID__",
-  reason="other",
+  invoice_id="__LAGO_INVOICE_ID__",
+  reason="duplicated_charge",
   credit_amount_cents=10,
   refund_amount_cents=5,
   items= Items(__root__=[item1, item2])
@@ -94,7 +94,7 @@ import { CreditNoteObject } from "lago-javascript-client";
 
 const creditNoteObject = {
   invoice_id: "__LAGO_INVOICE_ID__",
-  reason: "other" as CreditNoteObject["reason"],
+  reason: "duplicated_charge" as CreditNoteObject["reason"],
   credit_amount_cents: 10,
   refund_amount_cents: 5,
   items: [
@@ -122,16 +122,16 @@ func main() {
   creditNoteInput := &lago.CreditNoteInput{
     LagoInvoiceID: "__LAGO_INVOICE_ID__",
     Reason:        lago.CreditNoteReasonDuplicatedCharge,
-    CreditAmountCents 10,
-    RefundAmountCents 5,
+    CreditAmountCents: 10,
+    RefundAmountCents: 5,
     Items:         []lago.CreditNoteItemInput{
       {
-        LagoFeeID         "__LAGO_FEE_ID__",
-        AmountCents 10,
+        LagoFeeID:   "__LAGO_FEE_ID__",
+        AmountCents: 10,
       },
       {
-        LagoFeeID         "__LAGO_FEE_ID__",
-        AmountCents 5,
+        LagoFeeID:   "__LAGO_FEE_ID__",
+        AmountCents: 5,
       },
     },
   }
