@@ -36,7 +36,7 @@ curl --location --request POST "$LAGO_URL/api/v1/coupons" \
 ```python Python
 from lago_python_client.client import Client
 from lago_python_client.exceptions import LagoApiError
-from lago_python_client.models import Coupon
+from lago_python_client.models import Coupon, LimitationConfiguration
 
 client = Client(api_key='__YOUR_API_KEY__')
 
@@ -48,7 +48,7 @@ coupon = Coupon(
   coupon_type='fixed_amount',
   frequency='recurring',
   frequency_duration=6,
-  reusable=True
+  reusable=True,
   expiration='time_limit',
   expiration_at='2022-08-08T23:59:59Z',
   applies_to=LimitationConfiguration(plan_codes=['startup_plan'])
@@ -106,6 +106,7 @@ await client.coupons.createCoupon({ coupon: couponObject });
 
 ```go Go
 import "fmt"
+import "time"
 import "github.com/getlago/lago-go-client"
 
 func main() {
@@ -113,7 +114,7 @@ lagoClient := lago.New().
     SetApiKey("__YOUR_API_KEY__")
 
 limitationInput := &lago.LimitationInput{
-    PlanCodes:        []string{"startup_plan"}
+    PlanCodes:        []string{"startup_plan"},
 }
 
 expirationAt := time.Date(2022, 8, 8, 23, 59, 59, 0, time.UTC)
@@ -128,7 +129,7 @@ couponInput := &lago.CouponInput{
     CouponType:         lago.CouponTypeFixedAmount,
     Frequency:          lago.CouponFrequencyRecurring,
     FrequencyDuration:  6,
-    AppliesTo           limitationInput
+    AppliesTo:          limitationInput,
 }
 
 coupon, err := lagoClient.Coupon().Create(couponInput)
