@@ -21,10 +21,9 @@ curl --location --request PUT "$LAGO_URL/api/v1/billable_metrics/:code" \
       "aggregation_type": "sum_agg",
       "recurring": false,
       "field_name": "gb",
-      "weighted_interval": "seconds",
       "filters": [
         {
-          "key": "provider",
+          "key": "region",
           "values": ["us-east-1", "us-east-2", "eu-west-1"]
         }
       ]
@@ -51,7 +50,6 @@ billable_metric = BillableMetric(
   aggregation_type='sum_agg',
   recurring=False,
   field_name='gb',
-  weighted_interval= 'seconds',
   filters=[filter]
 )
 
@@ -73,7 +71,6 @@ client.billable_metrics.update({
   aggregation_type: 'sum_agg',
   recurring: false,
   field_name: 'gb',
-  weighted_interval: 'seconds',
   filters: [
     {
       key: 'region',
@@ -89,7 +86,6 @@ const newBillableMetricObject = {
   code: "storage",
   recurring: false,
   aggregation_type: "sum_agg",
-  weighted_interval: "seconds",
   field_name: "gb",
 };
 
@@ -109,11 +105,10 @@ func main() {
   bmInput := &lago.BillableMetricInput{
     Name:            "Storage",
     Code:            "storage",
-    Description:     "GB of storage used in my application"
+    Description:     "GB of storage used in my application",
     AggregationType: lago.SumAggregation,
     FieldName:       "gb",
     Recurring:       false,
-    WeightedInterval: "seconds",
     Filters: [1]map[string]interface{}{
         "key": "region",
         "values": [3]string{"us-east-1", "us-east-2", "eu-west-1"},

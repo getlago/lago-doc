@@ -15,21 +15,20 @@ curl --location --request POST "$LAGO_URL/api/v1/billable_metrics" \
 --header 'Content-Type: application/json' \
 --data-raw '{
     "billable_metric": {
-    "name": "Storage",
-    "code": "storage",
-    "description": "GB of storage used in my application",
-    "aggregation_type": "sum_agg",
-    "recurring": false,
-    "field_name": "gb",
-    "weighted_interval": "seconds",
-    "filters": [
-      {
-        "key": "region",
-        "values": ["us-east-1", "us-east-2", "eu-west-1"]
-      }
-    ]
-  }
-}'
+      "name": "Storage",
+      "code": "storage",
+      "description": "GB of storage used in my application",
+      "aggregation_type": "sum_agg",
+      "recurring": false,
+      "field_name": "gb",
+      "filters": [
+        {
+          "key": "region",
+          "values": ["us-east-1", "us-east-2", "eu-west-1"]
+        }
+      ]
+    }
+  }'
 ```
 
 ```python Python
@@ -45,14 +44,13 @@ filter = BillableMetricFilter(
 )
 
 billable_metric = BillableMetric(
-name='Storage',
-code='storage',
-recurring=False,
-description='GB of storage used in my application',
-aggregation_type='sum_agg',
-field_name='gb',
-weighted_interval= 'seconds',
-filters=[filter]
+  name='Storage',
+  code='storage',
+  recurring=False,
+  description='GB of storage used in my application',
+  aggregation_type='sum_agg',
+  field_name='gb',
+  filters=[filter]
 )
 try:
     client.billable_metrics.create(billable_metric)
@@ -72,7 +70,6 @@ client.billable_metrics.create({
   aggregation_type: 'sum_agg',
   recurring: false,
   field_name: 'gb',
-  weighted_interval: 'seconds',
   filters: [
     {
       key: 'region',
@@ -90,7 +87,6 @@ await client.billableMetrics.createBillableMetric({
     aggregation_type: "sum_agg",
     recurring: false,
     field_name: "gb",
-    weighted_interval: "seconds",
     filters: [
       {
         key: "region",
@@ -112,10 +108,9 @@ func main() {
   bmInput := &lago.BillableMetricInput{
     Name:            "Storage",
     Code:            "storage",
-    Description:     "GB of storage used in my application"
+    Description:     "GB of storage used in my application",
     AggregationType: lago.SumAggregation,
     FieldName:       "gb",
-    WeightedInterval:"seconds",
     Recurring:       false,
     Filters: [1]map[string]interface{}{
         "key": "region",
