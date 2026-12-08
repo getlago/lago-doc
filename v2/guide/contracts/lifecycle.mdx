@@ -21,19 +21,23 @@ A pending Contract can come from direct creation or from publishing a draft. A d
 ## Transitions
 
 ```mermaid
-stateDiagram-v2
-    state "Create a Contract" as creation
-    state "Lifecycle ended" as ended
-    creation --> draft: create with status draft
-    creation --> pending: create without draft, future start
-    creation --> active: create without draft, start reached
-    draft --> pending: publish before start
-    draft --> active: publish when start has arrived
-    draft --> canceled: cancel
-    pending --> active: start reached
-    pending --> canceled: cancel
-    active --> terminated: terminate
-    canceled --> ended
+flowchart TD
+    create([Create a Contract])
+    start{Start date reached?}
+
+    create -->|As draft| draft[Draft]
+    create -->|Without draft| start
+    draft -->|Publish| start
+
+    start -->|No| pending[Pending]
+    start -->|Yes| active[Active]
+    pending -->|Start reached| active
+
+    draft -->|Cancel| canceled[Canceled]
+    pending -->|Cancel| canceled
+    active -->|Terminate| terminated[Terminated]
+
+    canceled --> ended([Lifecycle ended])
     terminated --> ended
 ```
 
