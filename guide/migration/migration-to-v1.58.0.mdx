@@ -1,13 +1,21 @@
 ---
 title: "Migration to v1.58.0"
-description: "Lago v1.58.0 removes default secrets from the Docker Compose files. Set the four required secrets and keep your current encryption values before upgrading."
+description: "Lago v1.58.0 removes default secrets from the Docker Compose files, stops publishing Postgres, Redis, the Traefik dashboard and Portainer, and rejects a few API inputs that were accepted before."
 ---
 
 Dear Lago Community, 👋
 
-Lago v1.58.0 changes the Docker Compose files of the self-hosted install. **They have no default value for the secrets any more.** Installations with the Helm chart or the all-in-one image (`getlago/lago`) are not affected.
+We're writing to inform you about the changes in Lago v1.58.0 that can need an action from self-hosted users:
+
+- **The Docker Compose files have no default value for the secrets any more.** Every `docker compose` command stops with an error until the four secrets are set.
+- **The Docker Compose files no longer expose Postgres, Redis, the Traefik dashboard and Portainer.** Postgres and Redis listen on `127.0.0.1` only, or are not published at all. Portainer is removed from the production file.
+- **The API rejects a few inputs it accepted before.** Billable metric filter values with surrounding spaces, features with more than 50 privileges, and payment URLs for invoices that are not finalized now return a `422` error.
+
+Installations with the Helm chart or the all-in-one image (`getlago/lago`) are only affected by the API changes.
 
 # What are the changes?
+
+## No default secrets
 
 The backend services need four secrets:
 
@@ -24,9 +32,49 @@ error while interpolating services.api.environment.SECRET_KEY_BASE: required var
 
 The install commands in the [Docker guide](/guide/lago-self-hosted/docker#run-the-app-with-advanced-docker-commands) and `deploy.sh` now generate each secret once and keep it in `.env`.
 
+## Postgres, Redis, the Traefik dashboard and Portainer are no longer exposed
+
+A port that Docker publishes listens on every interface of the host and skips host firewall rules such as `ufw`. The Docker Compose files published Postgres (user `lago`, password `changeme` by default) and Redis (no password) on all interfaces. The light and production files also published the Traefik dashboard on port `8080` with no authentication, and the production file served Portainer, with access to the Docker socket, on `/portainer`.
+
+| Compose file | Postgres and Redis | Traefik dashboard (`:8080`) | Portainer |
+|---|---|---|---|
+| `docker-compose.yml` | `127.0.0.1` only | n/a | n/a |
+| `deploy/docker-compose.local.yml` | `127.0.0.1` only | n/a | n/a |
+| `deploy/docker-compose.light.yml` | not published | removed | n/a |
+| `deploy/docker-compose.production.yml` | not published | removed | removed |
+
+The Lago services still reach Postgres and Redis over the Compose network. Tools that connected to them from another machine stop working: connect through an SSH tunnel, or from a container on the Compose network.
+
+`PORTAINER_USER` and `PORTAINER_PASSWORD` are no longer used. `deploy.sh` now generates `POSTGRES_PASSWORD` for a new database. An existing database keeps the password it was created with, which is `changeme` if you never set one.
+
+## Other Docker Compose changes
+
+- **Postgres image.** Every Compose file now runs `ghcr.io/getlago/postgres-partman`, PostgreSQL 15 with the `pg_partman` extension and its background worker. It replaces `postgres:15-alpine` and `getlago/postgres-partman:15.0-alpine`. Existing database volumes start as they are: there is nothing to dump or restore.
+- **Traefik and certificates (light and production).** Traefik moves to v3.8.1 and uses the production Let's Encrypt CA instead of the staging one. Certificates are stored in `acme-production.json`, so an upgraded install requests a new, trusted certificate on its first start.
+- **PDF worker (production).** The `pdf-worker` service starts with the right script. If you fixed it by hand, you can remove your change.
+
+## API changes
+
+- **Billable metric filter values.** Creating or updating a billable metric now rejects a new filter value that starts or ends with a space, with a `422` error `value_is_invalid` on that value (for example `filters[1].values[1]`). Values already stored on the same filter key are still accepted, so a metric saved before can be sent again unchanged.
+- **Feature privileges.** Creating or updating a feature with more than 50 privileges, through `POST` or `PATCH /api/v1/features` or the GraphQL API, now returns a `422` error `too_many_privileges`. A feature already above 50 privileges stays editable as long as the update adds no privilege.
+- **Payment URLs.** The invoice and wallet transaction `payment_url` endpoints now only return a link for `finalized` and `open` invoices. Other statuses, such as `generating` or `pending`, return a `422` error `invalid_invoice_status_or_payment_status`. Before, they could return a payment link with a total of 0.
+- **Webhook public key on API v2.** `GET /api/v2/webhooks/public_key` and `GET /api/v2/webhooks/json_public_key` now return `404`. The `/api/v1/` routes are unchanged.
+
+## Removed rake tasks
+
+These old one-off tasks are removed. They had nothing left to fill, or no longer worked with the current database schema: `applied_coupons:populate_frequency_duration_remaining`, `cache:remove_group_usage_cache`, `coupons:fill_expiration_date`, `customers:generate_slug`, `events:fill_subscription`, `events:fill_timestamp`, `fees:fill_fee_type`, `invoices:fill_customer`, `invoices:fill_taxes_rate`, `invoices:generate_number`, `invoices:handle_subscriptions`, `memberships:revoke_duplicates`, `subscriptions:fill_unique_id` and `subscriptions:generate_invoice`.
+
 # Why are we doing this?
 
-The placeholder values are public. An install that ran with them signed its sessions and encrypted its credentials with values that anyone can read.
+The placeholder secrets are public. An install that ran with them signed its sessions and encrypted its credentials with values that anyone can read.
+
+For the same reason, services with default or no credentials must not be reachable from other machines. This covers Postgres with its default password, Redis, the Traefik dashboard, and Portainer, whose first visitor becomes its admin.
+
+The API changes stop inputs that could not work:
+
+- A filter value with a space never matches an event.
+- A plan cannot hold more than 50 values per feature.
+- A payment link created before the invoice totals are known charges the wrong amount.
 
 # What should self-hosted users do?
 
@@ -39,13 +87,13 @@ If you're using a version below `v1.57.0`, please first follow the migration ste
 Only after completing those should you proceed to v1.58.0.
 </Warning>
 
-If your `.env` already sets the four secrets, you have nothing to do.
+### 1. Set the secrets
 
-If your install ran with the old defaults, do these steps before you use the new compose file.
+If your `.env` already sets the four secrets, go to step 2.
 
-### 1. Replace `SECRET_KEY_BASE`
+If your install ran with the old defaults, do this before you use the new Compose file.
 
-Anyone can read the old value, so set a new one:
+Anyone can read the old `SECRET_KEY_BASE`, so set a new one:
 
 ```bash
 grep -q '^SECRET_KEY_BASE=.' .env || echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
@@ -53,9 +101,7 @@ grep -q '^SECRET_KEY_BASE=.' .env || echo "SECRET_KEY_BASE=$(openssl rand -hex 6
 
 Users log in again. Customer portal and document links that were already sent stop working. No stored data becomes unreadable.
 
-### 2. Keep the encryption values that your data uses
-
-If you never set them, your install used these exact strings. They are not placeholders: copy them into `.env` as they are.
+Then keep the encryption values that your data uses. If you never set them, your install used these exact strings. They are not placeholders: copy them into `.env` as they are.
 
 ```bash
 LAGO_ENCRYPTION_PRIMARY_KEY=your-encryption-primary-key
@@ -69,6 +115,30 @@ Do not generate new encryption keys for an install that has data. New keys make 
 Lago cannot rotate the encryption keys yet: it does not read previous keys, and it has no task to re-encrypt the data. Until it can, the encrypted credentials of such an install stay protected only by these public values.
 </Warning>
 
+### 2. Check what connects to Postgres, Redis or Portainer
+
+Some tools may connect to Postgres or Redis from another machine, such as a database client, a backup job or a BI tool. Before you upgrade, move them to an SSH tunnel or to a container on the Compose network.
+
+If Portainer was reachable from the internet, treat the host as compromised: anyone could create its admin account and control Docker on the host.
+
 ### 3. Install Lago v1.58.0
 
 Follow the [update process](/guide/lago-self-hosted/update-instance#update-process). Keep a backup of `.env`: you cannot recover encrypted data without it.
+
+With the production Compose file, start the new version once with `--remove-orphans`, so the old Portainer container stops and is removed:
+
+```bash
+docker compose --profile all up -d --remove-orphans
+```
+
+### 4. Change the Postgres password
+
+If your bundled database still uses `changeme`, change it in the database first, then put the same value in `.env`. See [Postgres password](https://github.com/getlago/lago/blob/main/deploy/README.md#postgres-password) for the commands.
+
+<Warning>
+Changing `POSTGRES_PASSWORD` in `.env` alone does not change the password of an existing database: Lago then cannot connect to it.
+</Warning>
+
+### 5. Check your API calls
+
+Check that your integration does not send billable metric filter values with surrounding spaces, features with more than 50 privileges, or payment URL requests before an invoice is finalized. If you used the API v2 webhook public key routes, use the `/api/v1/` routes.
