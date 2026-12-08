@@ -4,36 +4,44 @@ description: "Prepare customer-specific terms in draft, then publish the Contrac
 keywords: ["Lago", "Contract", "draft", "publish", "rate_override"]
 ---
 
-Contract overrides let you give one customer different terms from the Plan. Create a draft, save the overrides and publish when ready. Changes apply to that Contract without changing the Plan or other customers' terms.
+Customize a Plan’s terms for one customer without changing the Plan or other customers’ Contracts. Create a draft Contract, apply the overrides and publish when the terms are ready.
 
-A draft does not bill, even if its start date passes. A pending Contract is different: it is already authorized and starts automatically at `started_at`.
+A draft does not bill, even if its start date passes.
+
+<span id="what-you-can-change" />
+
+## What you can override
+
+| Setting | What you can change |
+| --- | --- |
+| Pricing | Set a customer-specific price on a phase. |
+| Billing interval | Configure the interval through a supported Rate override. |
+| Fixed quantity | Change the units on an applied Rate Card. |
+| Billing anchor | Set an anchor for an applied Rate Card. |
+| Phases | Configure the customer's pricing sequence. |
+| Applied Rate Cards | Add or remove items from the Contract. |
+
+Supported settings are editable while the Contract is `draft` or `pending`. Use draft to prevent billing before setup is complete. A pending Contract starts automatically at `started_at`; active Contracts lock these settings.
+
+A phase without an override follows the Rate Card's active Rate. A phase with a pricing override keeps its own price. See [How Rate changes affect phases](/v2/guide/contracts/billing-timeline#how-phases-interact-with-rate-changes).
 
 ## Before you start
 
-Create the customer and Plan, and decide the customer's intended start date and negotiated terms. For standard Plan terms without overrides, you can [create a Contract directly](/v2/guide/contracts/overview#create-a-contract).
+1. Create the customer.
+2. Create the Plan and apply its Rate Cards.
+3. Decide the customer's pricing and intended start date.
+
+For standard Plan terms without overrides, you can [create a Contract directly](/v2/guide/contracts/overview#create-a-contract).
 
 <Warning>
 Draft creation and publication require Lago v1.58.0 or later. Older servers ignore the draft input and can create a Contract that starts billing. Check your server version before using this workflow.
 </Warning>
 
-## What you can change
+<span id="create-a-draft" />
 
-You can edit supported applied Rate Card and phase settings while a Contract is `draft` or `pending`. Active Contracts lock those settings. Use draft when setup must remain unfinished beyond the intended start date.
+## Create a draft Contract
 
-| Action | What to update |
-| --- | --- |
-| Set or change a pricing override | [Update the phase](/v2/api-reference/contract-rate-phases/update) with `rate_override`. |
-| Remove a pricing override | Set `rate_override: null`. This does not delete the phase or change its duration. |
-| Add or delete a phase | Use the [create](/v2/api-reference/contract-rate-phases/create) or [delete phase](/v2/api-reference/contract-rate-phases/delete) operation. |
-| Change a fixed quantity or billing anchor | [Update the applied Rate Card](/v2/api-reference/contract-applied-rate-cards/update) with `units` or `billing_anchor_date`. |
-| Add a Rate Card in the same currency | [Create an applied Rate Card](/v2/api-reference/contract-applied-rate-cards/create). |
-| Remove a Rate Card | [Delete the applied Rate Card](/v2/api-reference/contract-applied-rate-cards/delete). |
-
-Only one Rate Card may price each Product or Product filter combination on a Contract. Structural Rate Card settings such as `currency`, `billing_timing` and `proration` are not pricing overrides.
-
-The Plan supplies the initial configuration. A phase without an override follows the Rate Card's active Rate; copying the configuration does not freeze that price. A phase with a pricing override keeps its own price. See [How Rate changes affect phases](/v2/guide/contracts/billing-timeline#how-phases-interact-with-rate-changes).
-
-## Create a draft
+Create the Contract in draft so you can prepare its terms before billing starts.
 
 Set `status: "draft"` and an explicit `started_at`. Use `code` to identify this Contract, and pass that value as `contract_code` in subsequent requests.
 
@@ -58,12 +66,21 @@ curl --request POST "$LAGO_URL/api/v2/contracts" \
   }'
 ```
 
-Retrieve the saved Contract and confirm `status: "draft"`. Passing its start date or updating a date does not publish it.
+Retrieve the saved Contract and confirm `status: "draft"`. Letting its start date pass or updating a date does not publish it.
 
+<span id="apply-the-overrides" />
 
-## Apply the overrides
+## Customize the terms
 
-List the applied Rate Cards and their phases first. Use the codes returned by the API, including the applied card for a Product filter when its price needs an override. Do not create an extra phase just to follow the example.
+The Plan includes a fixed monthly access fee of **1,000 USD**, billed in advance. Your customer has agreed to **800 USD**.
+
+1. Retrieve the Contract's applied Rate Cards.
+2. Select the access-fee Rate Card.
+3. Retrieve its phases.
+4. Update the existing phase's price.
+5. Retrieve the phase to confirm the saved override.
+
+Use the codes returned by the API, including the applied card for a Product filter when its price needs an override. Update the existing phase rather than creating an extra one for this example.
 
 ```bash Find the card and phase
 curl --request GET "$LAGO_URL/api/v2/contracts/contract_acme/applied_rate_cards?contract_code=contract_acme_2027" \
@@ -93,17 +110,17 @@ curl --request PUT "$LAGO_URL/api/v2/contracts/contract_acme/applied_rate_cards/
 
 `amount` is a decimal string in the Rate Card's currency, not cents. For phases with other overrides, review the [update schema](/v2/api-reference/contract-rate-phases/update) and preserve the intended settings when submitting the override.
 
-```bash Remove a pricing override
-curl --request PUT "$LAGO_URL/api/v2/contracts/contract_acme/applied_rate_cards/access_fee/rate_phases/standard_phase?contract_code=contract_acme_2027" \
-  --header "Authorization: Bearer $API_KEY" \
-  --header 'Content-Type: application/json' \
-  --data '{"rate_phase":{"rate_override":null}}'
-```
+Structural Rate Card settings such as `currency`, `billing_timing` and `proration` are not pricing overrides.
 
-Removing the override makes the phase inherit pricing from the Rate Card again. Only use this request if you intend to remove the negotiated price.
+For other changes, use the relevant API reference:
 
+- [Update an applied Rate Card](/v2/api-reference/contract-applied-rate-cards/update) to change `units` or `billing_anchor_date`.
+- [Create a phase](/v2/api-reference/contract-rate-phases/create) or [delete a phase](/v2/api-reference/contract-rate-phases/delete) to adjust the sequence.
+- [Add a Rate Card](/v2/api-reference/contract-applied-rate-cards/create) in the same currency or [remove one](/v2/api-reference/contract-applied-rate-cards/delete). Only one Rate Card may price each Product or Product filter combination on a Contract.
 
-## Review the saved terms
+<span id="review-the-saved-terms" />
+
+## Review the Contract
 
 1. Check the customer, Plan and Contract identifiers.
 2. Confirm the start date and billing anchor.
@@ -125,22 +142,30 @@ curl --request GET "$LAGO_URL/api/v2/contracts/contract_acme?contract_code=contr
   --header "Authorization: Bearer $API_KEY"
 ```
 
-
-- **Future start date:** the Contract becomes `pending` and activates automatically at its start.
-- **Present or past start date:** the Contract becomes `active`.
+| Start date | Result |
+| --- | --- |
+| Future | `pending`; activates automatically at its start. |
+| Present or past | `active` |
 
 Publication keeps the agreed start date and saved overrides. You cannot return the Contract to draft. See [Contract lifecycle](/v2/guide/contracts/lifecycle) for transitions and [Billing timeline](/v2/guide/contracts/billing-timeline#publishing-and-the-start-date) for late publication.
 
-## Example: publish with the negotiated price
+<span id="example-publish-with-the-negotiated-price" />
 
-A Plan has a fixed monthly access fee of **1,000 USD**, billed in advance. The customer negotiates **800 USD**.
-
-1. Create a draft from the Plan.
-2. Save an 800 USD override on the existing monthly phase.
-3. Read back the price and quantity.
-4. Publish when the start date has arrived.
-5. Check the generated fee and invoice.
+For the access-fee example, publish when the start date has arrived. Check the generated fee and invoice against the negotiated **800 USD** price.
 
 With one unit, no taxes, discounts, spending minimum or proration, and publication within the first billing cycle, the first fee is **800 USD**. The draft generates no 1,000 USD fee before publication. Other Contracts and the Plan retain their terms.
 
-Check [fees](/v2/guide/invoicing/fees), invoices and payment status separately: an active Contract does not mean payment has been collected. To abandon a draft, [cancel it](/v2/guide/contracts/end-or-cancel).
+Check [fees](/v2/guide/invoicing/fees), invoices and payment status separately: an active Contract does not mean payment has been collected.
+
+## Remove an override
+
+You can remove a pricing override while the Contract is `draft` or `pending`. Set `rate_override: null` to make the phase inherit pricing from the Rate Card again. This does not delete the phase or change its duration.
+
+```bash Remove a pricing override
+curl --request PUT "$LAGO_URL/api/v2/contracts/contract_acme/applied_rate_cards/access_fee/rate_phases/standard_phase?contract_code=contract_acme_2027" \
+  --header "Authorization: Bearer $API_KEY" \
+  --header 'Content-Type: application/json' \
+  --data '{"rate_phase":{"rate_override":null}}'
+```
+
+Only use this request if you intend to remove the negotiated price. To abandon a draft, [cancel the Contract](/v2/guide/contracts/end-or-cancel).
