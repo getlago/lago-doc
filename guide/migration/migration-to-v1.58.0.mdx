@@ -58,7 +58,6 @@ The Lago services still reach Postgres and Redis over the Compose network. Tools
 - **Billable metric filter values.** Creating or updating a billable metric now rejects a new filter value that starts or ends with a space, with a `422` error `value_is_invalid` on that value (for example `filters[1].values[1]`). Values already stored on the same filter key are still accepted, so a metric saved before can be sent again unchanged.
 - **Feature privileges.** Creating or updating a feature with more than 50 privileges, through `POST /api/v1/features`, `PUT /api/v1/features/{code}` or the GraphQL API, now returns a `422` error `too_many_privileges`. A feature already above 50 privileges stays editable as long as the update adds no privilege.
 - **Payment URLs.** The invoice and wallet transaction `payment_url` endpoints now only return a link for `finalized` and `open` invoices. Other statuses, such as `generating` or `pending`, return a `422` error `invalid_invoice_status_or_payment_status`. Before, they could return a payment link with a total of 0.
-- **Webhook public key on API v2.** `GET /api/v2/webhooks/public_key` and `GET /api/v2/webhooks/json_public_key` now return `404`. The `/api/v1/` routes are unchanged.
 
 ## Removed rake tasks
 
@@ -141,4 +140,4 @@ Changing `POSTGRES_PASSWORD` in `.env` alone does not change the password of an 
 
 ### 5. Check your API calls
 
-Check that your integration does not send billable metric filter values with surrounding spaces, features with more than 50 privileges, or payment URL requests before an invoice is finalized. If you used the API v2 webhook public key routes, use the `/api/v1/` routes.
+Check that your integration does not send billable metric filter values with surrounding spaces, features with more than 50 privileges, or payment URL requests before an invoice is finalized.
