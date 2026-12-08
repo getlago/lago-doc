@@ -8,7 +8,7 @@ Each applied Rate Card on a Contract follows a billing timeline. Its billing int
 
 ## Start and first billing cycle
 
-`started_at` sets when the Contract’s billing timeline begins. If phases are configured, their sequence starts from this date at position `1`. This also applies when `started_at` is in the past: phases follow that past date, not the date you create the Contract.
+`started_at` anchors the Contract’s billing schedule. A draft does not bill when this date arrives: it must first be published. If phases are configured, their sequence starts from this date at position `1`. This also applies when `started_at` is in the past: phases follow that past date, not the date you create the Contract.
 
 `billing_anchor_date` sets when the first billing cycle ends. The first cycle runs from `started_at` to this date. Each applied Rate Card uses the Contract’s anchor unless it has its own.
 
@@ -17,6 +17,18 @@ After the first cycle, each applied Rate Card follows its configured billing int
 The anchor defines a cycle boundary, not a payment date. `billing_timing` determines whether billing happens in advance or in arrears. If the first cycle is shorter than the configured interval, the applicable proration rules determine its amount.
 
 Timeline colors: purple for phase 1, amber for phase 2, blue for ongoing or inherited pricing, and gray for Contract boundaries.
+
+## Publishing and the start date
+
+Publishing authorizes a draft Contract to bill using its saved terms. It does not reset `started_at`, the billing anchor or the phase sequence.
+
+- **Publish before the start:** the Contract becomes `pending` and starts automatically at `started_at`.
+- **Publish when the start has arrived:** the Contract becomes `active`.
+- **Leave it in draft:** no billing starts, even after `started_at`.
+
+If you publish after the start date, review the saved dates and overrides first. The original start still anchors the pricing sequence; publication does not create a new introductory period. Existing billing rules determine the applicable periods and fees.
+
+Publication, invoice creation and payment collection are separate steps. Check the Contract status, then its fees, invoices and payment status. For the preparation steps, see [Contract overrides](/v2/guide/contracts/overrides).
 
 <span id="independent-rate-card-timelines" />
 

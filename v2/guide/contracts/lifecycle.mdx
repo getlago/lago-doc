@@ -4,18 +4,19 @@ description: "Understand Contract statuses and the actions available at each sta
 keywords: ["Lago", "Contract", "Contract status", "lifecycle"]
 ---
 
-A Contract's status shows whether it is waiting to start, active or ended. Check the status before changing its terms or ending it.
+A Contract's status shows whether it is being prepared, waiting to start, active or ended. Use it to decide which actions are available. Contract status does not tell you whether an invoice has been paid.
 
 ## Statuses
 
-| Status | What it means | When it applies |
+| Status | Meaning | Billing behavior |
 | --- | --- | --- |
-| `pending` | Scheduled, not started. The billing timeline has not begun. | `started_at` is in the future. |
-| `active` | Started. Follows its configured billing timeline. Its applied Rate Cards and phases cannot be edited. | The Contract reached its start and has not ended. |
-| `canceled` | Ended before it started. | A pending Contract is ended. |
-| `terminated` | Ended after becoming active. Its billing history remains available. | An active Contract is ended. |
+| `draft` | Terms are being prepared. Billing has not been authorized. | No billing, even if `started_at` has passed. |
+| `pending` | Authorized to start at a future date. | Waits for `started_at`, then becomes active automatically. |
+| `active` | Started and not ended. | Follows its configured billing timeline. |
+| `canceled` | Ended before becoming active. | Does not activate or start billing. |
+| `terminated` | Ended after becoming active. | Existing termination rules determine any closing fees. |
 
-Contract status describes the agreement, not money. Check [invoices](/v2/guide/invoicing/overview) and [payments](/v2/guide/payments/payment-providers) separately to see what was billed, paid or remains due.
+A pending Contract can come from direct creation or from publishing a draft. A draft Contract is different from a [draft invoice](/v2/guide/invoicing/draft-invoices).
 
 ## Transitions
 
@@ -23,43 +24,60 @@ Contract status describes the agreement, not money. Check [invoices](/v2/guide/i
 stateDiagram-v2
     state "Create a Contract" as creation
     state "Lifecycle ended" as ended
-    creation --> pending: create with a future started_at
-    creation --> active: create with started_at omitted
+    creation --> draft: create with status draft
+    creation --> pending: create without draft, future start
+    creation --> active: create without draft, start reached
+    draft --> pending: publish before start
+    draft --> active: publish when start has arrived
+    draft --> canceled: cancel
     pending --> active: start reached
-    pending --> canceled: DELETE (cancel)
-    active --> terminated: DELETE (terminate)
+    pending --> canceled: cancel
+    active --> terminated: terminate
     canceled --> ended
     terminated --> ended
 ```
 
-- **Create.** Omitting `started_at` starts the Contract now. A future timestamp creates a `pending` Contract.
-- **Activate.** A pending Contract becomes `active` at its start. On a pending Contract, updating `started_at` to the current time or earlier activates it.
-- **End.** `DELETE /contracts/{external_id}` ends the lifecycle. It cancels a pending Contract and terminates an active one. It does not delete the record. See [End or cancel a Contract](/v2/guide/contracts/end-or-cancel).
+A draft stays draft until publication or cancellation. Saving an override, changing its start date or letting that date pass does not publish it.
 
-Do not try to set `status` directly. The field is read-only. Use the documented actions and date fields.
+## Start date and publication
 
-### Example
+| Action | Future `started_at` | Present or past `started_at` |
+| --- | --- | --- |
+| Create with `status: "draft"` | `draft` | `draft` |
+| Create without draft status | `pending` | `active` |
+| Publish a draft | `pending` | `active` |
 
-A Contract scheduled to start on January 1, 2027 is `pending` before that date and `active` from it. Ending it while pending sets `canceled` and fills `canceled_at`. Ending it while active sets `terminated` and fills `terminated_at`.
+Draft creation requires `started_at`. For non-draft creation, omitting it defaults to now.
+
+For example, a draft with a January 5 start stays draft on January 6 if nobody publishes it. Publishing on January 3 would make it pending until January 5. Publishing on January 6 makes it active and keeps the original January 5 start. See [Billing timeline](/v2/guide/contracts/billing-timeline#publishing-and-the-start-date) for the scheduling implications.
 
 ## What each status allows
 
-| Action | `pending` | `active` |
-| --- | --- | --- |
-| Edit applied Rate Cards and phases | Yes | No |
-| Edit `started_at` | Yes. The current time or earlier activates the Contract. | No. Only the stored value is accepted. |
-| [Current usage](/v2/guide/events/retrieve-usage#retrieve-current-usage) | Returns no usage | Returns usage for open billing windows |
-| `DELETE /contracts/{external_id}` | Cancels | Terminates |
+| Action | `draft` | `pending` | `active` | `canceled` / `terminated` |
+| --- | --- | --- | --- | --- |
+| Edit supported applied Rate Card and phase settings | Yes | Yes, before activation | No | No |
+| Change `started_at` | Yes; stays draft | Yes; a start of now or earlier activates it | No; only the stored value is accepted | Not a way to restart the Contract |
+| Publish | Authorizes billing | Already authorized | Already authorized | Rejected |
+| End immediately | Cancels | Cancels | Terminates | Already ended |
+| Retrieve the record | Yes | Yes | Yes | Yes, including billing history |
 
-Canceled and terminated Contracts are history. Retrieve a specific record with its `external_id` and `contract_code`.
+Identifiers and customer selection are immutable after creation. Other fields have their own rules; see [Update contract](/v2/api-reference/contracts/update). For supported pricing changes, see [Contract overrides](/v2/guide/contracts/overrides#what-you-can-change).
+
+## Status changes and repeated requests
+
+Set `status: "draft"` when creating a draft. Do not use an update request to move between statuses: use [Publish contract](/v2/api-reference/contracts/publish) or [End or cancel a Contract](/v2/guide/contracts/end-or-cancel). An update can echo the current status, but cannot change it.
+
+Once a Contract leaves draft, it cannot return to draft. Publishing cannot restart a canceled or terminated Contract. `DELETE` ends the lifecycle; it does not delete the record.
+
+A pending or active Contract is already authorized. Repeating publication does not create a new Contract or restart its timeline. A pending Contract whose start has passed can become active when published again. See the [Publish API reference](/v2/api-reference/contracts/publish) for retry and validation errors.
 
 <span id="read-contracts-by-status" />
 
 ## Retrieve a specific Contract
 
-Each Contract has a required `contract_code`. Use `GET /contracts/{external_id}?contract_code={contract_code}` to retrieve that specific Contract, including after it has ended.
+Each Contract has a required `code`, supplied at creation. Pass it as `contract_code` when selecting the record. Use `GET /contracts/{external_id}?contract_code={contract_code}` to retrieve that specific Contract, including after it has ended.
 
-After a Contract ends, a new Contract can use the same `external_id`. Only one pending or active Contract can use it at a time, but several terminated or canceled Contracts can share it. A status alone does not identify which historical Contract you want.
+After a Contract ends, a new Contract can use the same `external_id`. Only one draft, pending or active Contract can use it at a time, but several terminated or canceled Contracts can share it. A status alone does not identify which historical Contract you want.
 
 For example, these three Contracts can share `contract_example`:
 
@@ -75,7 +93,7 @@ Use this selector for current usage, ending a Contract and requests for its appl
 
 ### List Contracts by status
 
-`GET /contracts` accepts `status[]` and defaults to `active`. Pass several values to list more.
+`GET /contracts` accepts `status[]`. Pass the statuses you want to retrieve explicitly.
 
 <CodeGroup>
 ```bash Retrieve a terminated contract
@@ -86,11 +104,11 @@ curl --location --request GET "$LAGO_URL/api/v2/contracts/contract_example?contr
   --header "Authorization: Bearer $API_KEY"
 ```
 
-```bash List pending and active contracts for a customer
+```bash List draft, pending and active contracts for a customer
 LAGO_URL="https://api.getlago.com"
 API_KEY="__YOUR_API_KEY__"
 
-curl --location --globoff --request GET "$LAGO_URL/api/v2/contracts?external_customer_id=customer_example&status[]=pending&status[]=active" \
+curl --location --globoff --request GET "$LAGO_URL/api/v2/contracts?external_customer_id=customer_example&status[]=draft&status[]=pending&status[]=active" \
   --header "Authorization: Bearer $API_KEY"
 ```
 </CodeGroup>
@@ -99,14 +117,18 @@ curl --location --globoff --request GET "$LAGO_URL/api/v2/contracts?external_cus
 
 | Field | Set by |
 | --- | --- |
-| `started_at` | You, at creation. Defaults to now. |
+| `started_at` | You, at creation. Required for draft; defaults to now for non-draft creation. |
 | `ended_at` | You, optionally. Must be after the start and not already in the past. |
-| `canceled_at` | Lago, when a pending Contract is canceled. |
+| `canceled_at` | Lago, when a draft or pending Contract is canceled. |
 | `terminated_at` | Lago, when an active Contract is terminated. |
+
+## Publication and start events
+
+`contract.published` records publication. `contract.started` records the Contract becoming active. Publishing a future-start draft makes it pending; its start event follows when it becomes active. See [Webhooks](/v2/guide/webhooks) for delivery and processing guidance.
 
 ## Check the status
 
-Retrieve the Contract using its `external_id` and `contract_code` after changing its start or ending it. Check its `status` and the corresponding dates. Review invoices and payments separately to check financial outcomes.
+Retrieve the Contract using its `external_id` and `contract_code` after publishing, changing its start or ending it. Check its `status` and the corresponding dates. Review invoices and payments separately to check financial outcomes.
 
 <CardGroup cols={2}>
   <Card title="End or cancel a Contract" icon="circle-stop" href="/v2/guide/contracts/end-or-cancel">

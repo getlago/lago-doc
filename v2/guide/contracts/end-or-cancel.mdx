@@ -1,14 +1,21 @@
 ---
 title: "End or cancel a Contract"
-description: "Cancel a pending Contract or end an active Contract, then review its status and billing records."
+description: "Cancel a draft or pending Contract or end an active Contract, then review its status and billing records."
 keywords: ["Lago", "Contract", "terminate Contract", "cancel Contract"]
 ---
 
-Cancel a pending Contract before it starts, or terminate an active Contract to end its billing timeline. Lago keeps the Contract record and billing history.
+Cancel a draft or pending Contract before it starts, or terminate an active Contract to end its billing timeline. Lago keeps the Contract record and billing history.
+
+## Choose the action
+
+- **Draft or pending:** cancel the Contract. Its record remains available and it does not activate later.
+- **Active:** terminate the Contract. Existing billing rules determine any closing fees.
+
+Canceling a draft does not generate billing, even if its intended start date is in the past. It is not a way to publish or reset the start date.
 
 ## Before you end a Contract
 
-1. Retrieve the live Contract, save its `contract_code` and check its `status` and dates.
+1. Retrieve the live Contract, save its `code` for the `contract_code` query parameter and check its `status` and dates.
 2. Decide between a scheduled end and an immediate end. They are not interchangeable:
    - A scheduled end is the Contract's `ended_at`. It must be after the start and not already in the past.
    - An immediate end is `DELETE /contracts/{external_id}`.
@@ -20,11 +27,12 @@ Cancel a pending Contract before it starts, or terminate an active Contract to e
 
 | Status before | Status after | Timestamp set |
 | --- | --- | --- |
+| `draft` | `canceled` | `canceled_at` |
 | `pending` | `canceled` | `canceled_at` |
 | `active` | `terminated` | `terminated_at` |
 
 <Warning>
-  Ending a Contract is irreversible. A pending Contract becomes `canceled` and never starts billing. An active Contract becomes `terminated` and stops billing from that point, which can produce final fees. Review the Contract and its open usage before you send the request.
+  Ending a Contract is irreversible. A draft or pending Contract becomes `canceled` and never starts billing. An active Contract becomes `terminated` and stops billing from that point, which can produce final fees. Review the Contract and its open usage before you send the request.
 </Warning>
 
 Your API key needs `contract` write permission. Pass the saved `contract_code` to select the Contract, especially when its `external_id` has been reused.
@@ -43,7 +51,7 @@ The response returns the Contract with its new `status`.
 
 ## Check final billing
 
-After the Contract ends, check its status and review any fees and invoices for the closing billing period. The amounts depend on the billing configuration and the period being closed.
+After canceling a draft, confirm it is `canceled` and that no billing was generated. After terminating an active Contract, check its status and review any fees and invoices for the closing billing period. The amounts depend on the billing configuration and the period being closed.
 
 1. Retrieve the ended Contract with `GET /contracts/{external_id}?contract_code={contract_code}`, using the code you saved. Check that its status is `terminated` or `canceled`. This selects the same Contract even if its `external_id` has since been reused.
 2. List the customer's [invoices](/v2/guide/invoicing/overview) and inspect their [fees](/v2/guide/invoicing/fees) and service periods.
@@ -67,7 +75,7 @@ See [Contract lifecycle](/v2/guide/contracts/lifecycle#retrieve-a-specific-contr
   <Card title="Invoices" icon="file-invoice" href="/v2/guide/invoicing/overview">
     Check what was billed.
   </Card>
-  <Card title="Delete a Contract (API)" icon="code" href="/v2/api-reference/contracts/delete">
+  <Card title="Cancel or terminate a Contract (API)" icon="code" href="/v2/api-reference/contracts/delete">
     `DELETE /contracts/{external_id}`
   </Card>
   <Card title="Retrieve a Contract (API)" icon="code" href="/v2/api-reference/contracts/retrieve">
