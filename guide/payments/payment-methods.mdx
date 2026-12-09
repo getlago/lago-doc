@@ -13,7 +13,7 @@ Lago does not store raw payment details. Instead, it stores:
 - A `provider_customer_id`, linking the Lago customer to their PSP record (for example, `cus_abc123` in Stripe)
 - A `provider_method_id`, which identifies the specific payment instrument stored in the PSP
 
-For cards saved through Stripe or Moneyhash, Lago also keeps the details needed to display them: the type, the brand, the last 4 digits and the expiration month and year. The v2 API returns them in the `details` object of each [payment method](/v2/api-reference/customers/list-payment-methods). A value is `null` when the PSP did not provide it, for example on a payment method saved before Lago kept these details. Lago returns the expiration month and year as the PSP sent them, so the month may be zero-padded (`02`) and the year may have 2 or 4 digits.
+For cards saved through Stripe or Moneyhash, Lago also keeps the details needed to display them: the brand, the last 4 digits and the expiration month and year. The v2 API returns them in the `details` object of each [payment method](/v2/api-reference/customers/list-payment-methods), with the month as two digits (`02`) and the year as four (`2026`) whatever the PSP. The brand is the PSP's own value, so it can differ between providers (for example `american_express` or `Visa`). Other payment methods, such as Adyen or GoCardless ones, and payment methods saved before Lago kept these details, only have a `type`; their other details are `null`.
 
 When a payment is required (invoice, wallet top-up, etc.), Lago delegates the charge to the PSP using the stored `provider_customer_id` and targets the appropriate `provider_method_id`. The PSP then processes the payment using the selected payment method.
 
