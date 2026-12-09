@@ -66,7 +66,7 @@ When your organization has several billing entities, you can set mappings per bi
 ### Mapping a fallback item (mandatory)
 The fallback item is the QuickBooks item Lago uses for any line whose Lago object has no mapping of its own: an unmapped billable metric, add-on, subscription fee, minimum commitment, coupon, prepaid credit or credit note.
 
-It never stands in for the tax code or the payment account.
+It never stands in for the tax code, the payment account or the refund account.
 
 <Info>
 This mapping follows a one-to-many structure: one fallback item covers every unmapped object.
@@ -77,11 +77,17 @@ Map **Taxes** to a QuickBooks tax code with a **0% rate**. Lago refuses any othe
 
 If the mapped code later gets a rate in QuickBooks, or is removed, the mapping list shows a warning and Lago refuses to sync documents until you map a 0% code again.
 
-### Mapping a payment account
-Map **Payments** to the QuickBooks account where payments are deposited, usually a bank account.
+### Mapping payment and refund accounts
+Two mappings of the **Default** list set the QuickBooks accounts money moves through. Map each one to an account of your company, usually a bank account.
 
-- **Payments**: without this mapping, QuickBooks deposits payments to **Undeposited Funds**.
-- **Refunds**: this mapping is required. A refund on a credit note is paid out of this account, and Lago refuses to sync the refund without it.
+| Mapping | What it controls in QuickBooks | When it is not mapped |
+| --- | --- | --- |
+| **Payments** | The account each payment is deposited to | QuickBooks deposits payments to **Undeposited Funds** |
+| **Refunds** | The account each refund receipt is paid from | Refunds are paid from the **Payments** account. Without either mapping, Lago refuses the refund with the error `refund_account_missing` |
+
+Map both when money comes in and goes out through different accounts. For example, payments go to **Undeposited Funds** or a payment provider clearing account, then reach your bank as grouped deposits, while refunds leave your bank account directly. When both go through the same account, map **Payments** only.
+
+With several billing entities, Lago looks for the account in this order: the billing entity's **Refunds** mapping, the billing entity's **Payments** mapping, then the same two mappings set for all billing entities. The fallback item never stands in for an account.
 
 ### Mapping default objects
 The **Default** list also holds one mapping for each of these objects. Each falls back to the fallback item when it is not mapped.
@@ -186,7 +192,7 @@ If a Lago customer is linked to a QuickBooks customer, Lago syncs each finalized
 | Lago | QuickBooks |
 | --- | --- |
 | Credit (amount left for later invoices) | Credit memo |
-| Refund (money paid back to the customer) | Refund receipt, paid from the [payment account](#mapping-a-payment-account) |
+| Refund (money paid back to the customer) | Refund receipt, paid from the [refund account](#mapping-payment-and-refund-accounts) |
 | Offset (amount taken off the original invoice) | The same credit memo, applied to the original invoice with a zero-amount payment |
 | Credit used on a later invoice | The credit memo, applied to that invoice with a zero-amount payment |
 
@@ -288,7 +294,7 @@ Whenever a sync fails, Lago notifies you through a [webhook message](/api-refere
 
 **Not retried, fix the cause then resync:**
 - A document QuickBooks refuses (`Validation error`, with QuickBooks' message);
-- A missing mapping (`invalid_mapping`) or a tax code that is not 0% (`tax_rate_must_be_zero`, `tax_code_not_found`);
+- A missing mapping (`invalid_mapping`, or `refund_account_missing` for a refund) or a tax code that is not 0% (`tax_rate_must_be_zero`, `tax_code_not_found`);
 - An invoice number that is too long (`document_number_too_long`), or a document number already used by another QuickBooks document (`number_conflict`);
 - An unsupported currency (`unsupported_currency`);
 - An underpaid payment request (`payment_split_mismatch`); and
