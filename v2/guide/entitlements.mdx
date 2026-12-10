@@ -1,0 +1,158 @@
+---
+title: "Entitlements"
+description: "Grant features to a Plan, then pin, remove or reset privilege values for one Contract."
+keywords: ["Lago", "entitlements", "features", "privileges", "Plan", "Contract"]
+---
+
+Entitlements define which features a customer can use and with which limits. A feature has privileges, such as `seats` or `provider`. A Plan grants features and sets the values of their privileges. Each Contract created from the Plan uses those values, and can change them for one customer without changing the Plan.
+
+On API v2, an entitlement is a resource. Each call writes one feature or one value:
+
+| Action | Plan | Contract |
+| --- | --- | --- |
+| List the entitlements | `GET /plans/{plan_code}/entitlements` | `GET /contracts/{contract_external_id}/entitlements` |
+| Retrieve one feature | `GET /plans/{plan_code}/entitlements/{feature_code}` | `GET /contracts/{contract_external_id}/entitlements/{feature_code}` |
+| Grant a feature | `POST /plans/{plan_code}/entitlements` | `POST /contracts/{contract_external_id}/entitlements` |
+| Set a value | `PUT /plans/{plan_code}/entitlements/{feature_code}/values/{privilege_code}` | `PUT /contracts/{contract_external_id}/entitlements/{feature_code}/values/{privilege_code}` |
+| Delete a value | `DELETE /plans/{plan_code}/entitlements/{feature_code}/values/{privilege_code}` | `DELETE /contracts/{contract_external_id}/entitlements/{feature_code}/values/{privilege_code}` |
+| Remove a feature | `DELETE /plans/{plan_code}/entitlements/{feature_code}` | `DELETE /contracts/{contract_external_id}/entitlements/{feature_code}` |
+
+`PATCH` on a value path behaves like `PUT`. These calls need the product catalog to be enabled, and `plan` or `contract` permission on the API key. The features and their privileges must exist first.
+
+## Plan entitlements
+
+### Grant a feature
+
+`POST` grants one feature with the values of its privileges. The other entitlements of the Plan stay as they are. `values` is a list with one item per privilege; leave it out to grant the feature without any value.
+
+```bash
+LAGO_URL="https://api.getlago.com"
+API_KEY="__YOUR_API_KEY__"
+
+curl --location --request POST "$LAGO_URL/api/v2/plans/premium/entitlements" \
+  --header "Authorization: Bearer $API_KEY" \
+  --header 'Content-Type: application/json' \
+  --data-raw '{
+    "entitlement": {
+      "feature_code": "analytics",
+      "values": [
+        { "privilege_code": "seats", "value": 10 }
+      ]
+    }
+  }'
+```
+
+The response returns the new entitlement in `plan_entitlement`. A feature already granted to the Plan returns a `422` error with `value_already_exist` on `feature_code`.
+
+### Set or delete one value
+
+`PUT` sets the value of one privilege. The feature must already be granted: this call never grants it. A Plan value cannot be `null`.
+
+```bash
+curl --location --request PUT "$LAGO_URL/api/v2/plans/premium/entitlements/analytics/values/seats" \
+  --header "Authorization: Bearer $API_KEY" \
+  --header 'Content-Type: application/json' \
+  --data-raw '{ "value": 15 }'
+```
+
+`DELETE` on the same path removes the value. The entitlement stays with its other values.
+
+### Remove a feature
+
+`DELETE /plans/premium/entitlements/analytics` removes the feature and all its values from the Plan. The response returns the removed entitlement with its `deleted_at`.
+
+## Contract entitlements
+
+A Contract reads the entitlements of its Plan and adds its own changes. Each value in a read gives:
+
+- `value`: the value in effect for the Contract.
+- `plan_value`: the value the Plan sets, or `null` when the Plan sets none.
+- `source`: `contract` when the Contract sets or removes the value, `plan` when it follows the Plan.
+
+Each entitlement also has a `source`: `plan` when the Plan grants the feature, `contract` when only the Contract grants it.
+
+Only a `draft`, `pending` or `active` Contract can change. Other statuses return a `422` error with `contract_not_editable`. When several Contracts share the same `external_id`, send `contract_code` to pick one.
+
+### Pin a value
+
+`PUT` pins the value of one privilege on the Contract. A pinned value stays, even when it equals the Plan value: a later change of the Plan value does not apply to this Contract.
+
+```bash
+curl --location --request PUT "$LAGO_URL/api/v2/contracts/contract_123/entitlements/analytics/values/seats" \
+  --header "Authorization: Bearer $API_KEY" \
+  --header 'Content-Type: application/json' \
+  --data-raw '{ "value": 20 }'
+```
+
+```json Response
+{
+  "entitlement": {
+    "lago_contract_id": "1a901a90-1a90-1a90-1a90-1a901a901a90",
+    "feature_code": "analytics",
+    "source": "plan",
+    "values": [
+      { "privilege_code": "seats", "value": 20, "plan_value": 15, "source": "contract" }
+    ]
+  }
+}
+```
+
+### Remove a Plan value for one Contract
+
+`PUT` with `null` removes the Plan value for this Contract. The Plan does not change. The privilege then has no value for this Contract, and reads show it with `value: null`:
+
+```bash
+curl --location --request PUT "$LAGO_URL/api/v2/contracts/contract_123/entitlements/analytics/values/seats" \
+  --header "Authorization: Bearer $API_KEY" \
+  --header 'Content-Type: application/json' \
+  --data-raw '{ "value": null }'
+```
+
+```json
+{ "privilege_code": "seats", "value": null, "plan_value": 15, "source": "contract" }
+```
+
+A `null` value for a privilege that the Plan sets no value for returns a `422` error with `value_is_mandatory`.
+
+### Follow the Plan again
+
+`DELETE` on the value path drops the Contract's own value, or its removal of the Plan value. The value then follows the Plan again, including later changes to the Plan value.
+
+```bash
+curl --location --request DELETE "$LAGO_URL/api/v2/contracts/contract_123/entitlements/analytics/values/seats" \
+  --header "Authorization: Bearer $API_KEY"
+```
+
+```json
+{ "privilege_code": "seats", "value": 15, "plan_value": 15, "source": "plan" }
+```
+
+A privilege with no Contract value or removal returns a `404` error.
+
+### Grant or restore a feature
+
+`POST` grants one feature to the Contract, with the same body as on a Plan. Use it for a feature the Plan does not grant, or to restore a Plan feature removed from the Contract. A restored feature starts from the Plan values. The values sent in the call are pinned, even when they equal the Plan value.
+
+A feature that already applies to the Contract, from the Plan or from an earlier grant, returns a `422` error with `value_already_exist` on `feature_code`.
+
+### Remove a feature
+
+`DELETE /contracts/contract_123/entitlements/analytics` removes the feature from the Contract. When the Plan grants the feature, the Contract stops using it and the Plan does not change. The response returns the entitlement as it applied before the removal.
+
+## One write per call
+
+Each call grants or removes one feature, or sets or deletes one value. To sync several features or values, send one call for each. Calls are not grouped: when one call fails, the calls before it stay applied.
+
+Each write sets a state, so a sync can be retried with the remaining calls. A `PUT` gives the same result when sent again. When a retry repeats a call that already succeeded, two answers mean the state is already reached:
+
+- `POST` returns `422` with `value_already_exist` on `feature_code`: the feature already applies.
+- `DELETE` returns `404`: the feature or value is already gone.
+
+## Limits
+
+| Resource | Limit |
+| --- | --- |
+| Entitlements per Plan or Contract | 200 |
+| Values per feature | 50 |
+
+A value must match the type of its privilege: an integer, a string, a boolean, or one of the options of a `select` privilege. An integer privilege also accepts a string of digits, such as `"10"`. A value of the wrong type returns a `422` error with `value_is_invalid`.
