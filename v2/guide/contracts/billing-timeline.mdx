@@ -56,6 +56,35 @@ Compute's monthly phase starts on February 15, right after its two-week phase. I
 
 The final phase of each card has `billing_interval_cycle_count: null`. The chart stops in May. Both timelines continue while the Contract remains in effect. Dates are UTC boundaries and show scheduling only, not invoice amounts.
 
+<span id="add-rate-card-to-active-contract" />
+
+## Add a Rate Card to an active Contract
+
+[Create an applied Rate Card](/v2/api-reference/contract-applied-rate-cards/create) on an `active` Contract to price a new Product from a chosen day, without changing the Plan or moving the customer to another Plan. The Contract's other Rate Cards and their billing are unchanged. The dashboard does not support this yet.
+
+- `start_date` is a day, `YYYY-MM-DD`, in the past or in the future. It starts at midnight in the customer's timezone (the customer's, then the billing entity's, then UTC). Without it, the Rate Card starts on the day of the request. A day before the Contract's start starts the Rate Card on the Contract's start. A day on or after the Contract's end is accepted, but the Rate Card bills nothing unless the end moves past its start: until then, its `next_billing_at` is `null`.
+- The response returns the resulting start in `effective_date`, and the billing anchor in `billing_anchor_date`: the Contract's, unless you send one.
+- The Rate Card's phases count from its start. Send them with the request: like every applied Rate Card of an active Contract, it cannot be edited or removed afterwards, even before its start.
+- Only one Rate Card may price each Product or Product filter on a Contract, whether its start has passed or not.
+
+A `start_date` in the past bills every cycle elapsed since that day, as a Contract created with a past start does. The next billing run, within the hour, bills them at the price of the phase each cycle falls in:
+
+- **Billed in arrears**: each elapsed cycle is billed, with the usage of that cycle, then the cycle in progress at its end.
+- **Billed in advance**: a fixed Rate Card bills each elapsed cycle and the cycle in progress. Usage is billed in advance when an event is received, in the cycle of its timestamp, an elapsed cycle included. Events received before you added the Rate Card are not billed.
+- **Future `start_date`**: nothing is billed before that day.
+
+The Contract below started on July 1, 2027, with monthly cycles on the first of the month. On November 10, a monthly fixed Rate Card billed in arrears at 10 USD is added.
+
+| `start_date` sent | `effective_date` | Billed on November 10 | Billed on December 1 for November |
+| --- | --- | --- | --- |
+| `2027-09-01` | September 1 | 10 USD for September and 10 USD for October. | 10 USD for the whole cycle. |
+| None | November 10 | Nothing. | 7 USD, prorated for November 10 to December 1, 21 of 30 days, when the Rate Card prorates. |
+| `2027-12-15` | December 15 | Nothing. | Nothing. Its first cycle, December 15 to January 1, is billed on January 1. |
+
+With a first phase of two free cycles, the `2027-09-01` Rate Card bills September and October at 0 USD, then November at 10 USD.
+
+The amounts assume one unit, with no taxes or other adjustments.
+
 <span id="how-phases-interact-with-rate-changes" />
 
 ## How Rate changes affect phases
