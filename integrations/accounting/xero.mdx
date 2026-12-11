@@ -89,6 +89,15 @@ This mapping follows a one-to-one structure, meaning each billable metric or add
   <img src="/integrations/images/xero-mapping-custom-objects.png" alt="Mapping a Lago billable metric to a Xero item." />
 </Frame>
 
+### Mapping a tax type (optional)
+You can map a Xero tax type, such as `OUTPUT2`, as a default mapping or for a specific billing entity. A billing entity mapping wins over the default one.
+
+When a tax type is mapped, Lago sends it as `TaxType` on every line of the invoices and credit notes it syncs to Xero, together with the tax amount Lago calculated for that line. This includes lines without tax, and the coupon, prepaid credit, usage already billed and credit note lines. Xero keeps the tax amounts from Lago, and the tax type decides how each line appears in Xero's tax reports.
+
+<Warning>
+Only one tax type can be mapped per billing entity, and it applies to every line. Map one only if all your invoice lines share the same tax treatment. If you bill several tax rates or exempt customers, leave the tax type empty: each line then uses the default tax rate of its Xero account code.
+</Warning>
+
 ## Customers synchronization
 When creating or updating a Lago customer, you can choose to link it to a Xero customer.
 
@@ -134,7 +143,7 @@ Note the following:
 - Each fee issued by Lago is synced as a line item on a Xero invoice;
 - The Lago fee `units` are synced to Xero as `Quantity`;
 - The Lago fee `precise_unit_amount` is synced to Xero as `UnitAmount`;
-- Lago can send the total tax amount for a specific line item;
+- Lago can send the total tax amount for a specific line item, and the mapped tax type when one is set;
 - Coupons, prepaid credits, usage already billed and credit notes are each synced as a separate negative line item, not as a discount on an existing line; and
 - Lago creates every Xero invoice with the status `AUTHORISED`.
 
@@ -160,6 +169,7 @@ Invoice creation from Lago to Xero happens in real time with only a few seconds 
 | invoice.fee.units | Quantity |
 | invoice.fee.precise_unit_amount | UnitAmount |
 | invoice.fee.taxes_amount_cents | TaxAmount |
+| tax mapping (tax type) | TaxType |
 
 ## Credit notes synchronization
 If a Lago customer is linked to a Xero customer, Lago syncs credit notes to Xero Credit Notes in real time.
@@ -183,6 +193,7 @@ Credit note creation from Lago to Xero happens in real time with only a few seco
 | credit_note.issuing_date | Date |
 | credit_note.line_item.amount_cents | UnitAmount |
 | credit_note.line_item.taxes_amount_cents | TaxAmount |
+| tax mapping (tax type) | TaxType |
 
 ## Payments synchronization
 If a Lago invoice is tied to a Xero invoice, Lago automatically syncs payments occurring in Lago to Xero, updating the payment status in real time of the invoice in Xero.
