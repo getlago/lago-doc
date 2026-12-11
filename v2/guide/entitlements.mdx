@@ -1,0 +1,363 @@
+---
+title: "Entitlements"
+description: "Define what a customer can access and how much they can use, based on their plan and contract."
+keywords: ["Lago", "entitlements", "features", "privileges", "Plan", "Contract"]
+---
+
+Entitlements define what a customer can access and how much they can use, based
+on their contract. They cover four things:
+
+- **Feature gates** control whether a feature is enabled for a customer.
+- **Feature privileges** determine the level of access within a feature, such
+  as basic or advanced functionality.
+- **Allowances** represent the usage included in a plan, like 100 API calls per
+  month.
+- **Quotas** are the maximum usage limits, which may trigger overage charges or
+  access restrictions.
+
+Together, these enforce product limits, manage access, and support usage-based
+billing. Lago handles allowances and quotas through its usage-based engine, and
+feature gates and privileges through Features and Entitlements.
+
+## Set up your features
+
+<Tabs>
+  <Tab title="Dashboard">
+      To create a feature:
+
+        1. Navigate to the **Features** section in the sidebar;
+        2. Click on **Add a feature** to start a new entry;
+        3. Give it a unique `code` (used for programmatic actions). The name is optional;
+        4. Assign one or more **privileges** to the feature (optional); and
+        5. Click **Create feature** to finalize and save the feature to your instance.
+
+      A feature is a capability you gate behind a plan. You do not always bill for it directly: it is what a customer gains access to through their contract.
+
+    <Frame caption="Features section with the list of features">
+      <img src="/guide/images/features-list.png" alt="Features section listing the features created in the organization" />
+    </Frame>
+
+  </Tab>
+  <Tab title="API">
+      <CodeGroup>
+      ```bash Create a feature
+      curl --request POST \
+        --url https://api.getlago.com/api/v2/features \
+        --header 'Authorization: Bearer __YOUR_API_KEY__' \
+        --header 'Content-Type: application/json' \
+        --data '{
+          "feature": {
+            "code": "seats",
+            "name": "Number of seats",
+            "description": "Number of users that can be added to the account"
+          }
+        }'
+      ```
+      </CodeGroup>
+
+      `code` is the only required field.
+
+      See [create a feature](/v2/api-reference/features/create), [list all features](/v2/api-reference/features/list), [retrieve a feature](/v2/api-reference/features/retrieve), [update a feature](/v2/api-reference/features/update) and [delete a feature](/v2/api-reference/features/delete). [The feature object](/v2/api-reference/features/object) lists its fields.
+  </Tab>
+</Tabs>
+
+## Define feature privileges
+
+<Tabs>
+  <Tab title="Dashboard">
+    You can also define privileges for a specific feature. Privileges give you more granular access controls across plans. For example, the `invite_member` feature can allow 1 member on the *Free plan* and unlimited invites on the *Pro plan*.
+
+    Feature privileges can be associated with the following types:
+    - **`boolean`**: The privilege value is either `true` or `false`.
+    - **`integer`**: The privilege value is a numeric limit (for example `10 GPUs`).
+    - **`string`**: The privilege value is freeform text.
+    - **`select`**: The privilege value is chosen from a predefined list of options, which you list in `select_options`.
+
+    `value_type` defaults to `string` and cannot be changed once the privilege exists.
+
+    At this stage, you only define the **type** of each privilege. You set the values later, when you entitle the feature to a plan or a contract.
+
+    <Info>
+      A feature holds up to 50 privileges.
+    </Info>
+
+    <Frame caption="Add feature privileges">
+      <img src="/guide/images/add-feature-privileges.png" alt="Form adding privileges to a feature, each with a code, a name and a value type" />
+    </Frame>
+
+  </Tab>
+  <Tab title="API">
+      <CodeGroup>
+      ```bash Create feature with privileges
+      curl --request POST \
+        --url https://api.getlago.com/api/v2/features \
+        --header 'Authorization: Bearer __YOUR_API_KEY__' \
+        --header 'Content-Type: application/json' \
+        --data '{
+          "feature": {
+            "code": "seats",
+            "name": "Number of seats",
+            "description": "Number of users that can be added to the account",
+            "privileges": [
+              { "code": "max", "name": "Maximum seats", "value_type": "integer" },
+              { "code": "min", "name": "Minimum seats", "value_type": "integer" },
+              { "code": "allow_admin_user", "name": "Allow admin user", "value_type": "boolean" },
+              {
+                "code": "tier",
+                "name": "Seat tier",
+                "value_type": "select",
+                "select_options": ["standard", "admin"]
+              }
+            ]
+          }
+        }'
+      ```
+
+      ```bash Create the SSO feature
+      curl --request POST \
+        --url https://api.getlago.com/api/v2/features \
+        --header 'Authorization: Bearer __YOUR_API_KEY__' \
+        --header 'Content-Type: application/json' \
+        --data '{
+          "feature": {
+            "code": "sso",
+            "name": "Single sign-on",
+            "privileges": [
+              { "code": "provider", "name": "Identity provider", "value_type": "string" }
+            ]
+          }
+        }'
+      ```
+      </CodeGroup>
+
+      You can also manage the privileges of an existing feature one at a time: [create a privilege](/v2/api-reference/feature-privileges/create), [list all privileges](/v2/api-reference/feature-privileges/list), [retrieve a privilege](/v2/api-reference/feature-privileges/retrieve), [update a privilege](/v2/api-reference/feature-privileges/update) and [delete a privilege](/v2/api-reference/feature-privileges/delete). [The privilege object](/v2/api-reference/feature-privileges/object) lists its fields.
+
+      The `seats` and `sso` features created here are the ones entitled to a plan
+      and overridden on a contract in the next two sections.
+  </Tab>
+</Tabs>
+
+## Map entitled features to your plans
+
+<Tabs>
+  <Tab title="Dashboard">
+    Once your features exist, you add them to your plans through **Entitlements**.
+    An entitlement defines which features a plan unlocks, and the limits, values or privileges of each feature.
+    By assigning features to plans, you control access to functionality across your pricing tiers.
+
+    To assign features to a plan:
+
+    1. Create a new plan or edit an existing one;
+    2. Navigate to the **Advanced settings** section;
+    3. Select the features you want to entitle for that plan; and
+    4. Configure the values for each feature's privileges according to the plan's rules.
+
+    <Frame caption="Entitle features to a plan">
+        <img src="/guide/images/plans-entitlements.png" alt="Advanced settings of a plan with the entitled features and their privilege values" />
+    </Frame>
+
+  </Tab>
+  <Tab title="API">
+      Each call grants one feature, or sets or deletes one value. The other
+      entitlements of the plan stay as they are.
+
+      <CodeGroup>
+      ```bash Grant a feature to a plan
+      curl --request POST \
+        --url https://api.getlago.com/api/v2/plans/{plan_code}/entitlements \
+        --header 'Authorization: Bearer __YOUR_API_KEY__' \
+        --header 'Content-Type: application/json' \
+        --data '{
+          "entitlement": {
+            "feature_code": "seats",
+            "values": [
+              { "privilege_code": "max", "value": 20 },
+              { "privilege_code": "min", "value": 10 },
+              { "privilege_code": "allow_admin_user", "value": false }
+            ]
+          }
+        }'
+      ```
+
+      ```bash Set one value
+      curl --request PUT \
+        --url https://api.getlago.com/api/v2/plans/{plan_code}/entitlements/seats/values/max \
+        --header 'Authorization: Bearer __YOUR_API_KEY__' \
+        --header 'Content-Type: application/json' \
+        --data '{ "value": 25 }'
+      ```
+
+      ```bash Delete one value
+      curl --request DELETE \
+        --url https://api.getlago.com/api/v2/plans/{plan_code}/entitlements/seats/values/min \
+        --header 'Authorization: Bearer __YOUR_API_KEY__'
+      ```
+
+      ```bash Remove a feature from a plan
+      curl --request DELETE \
+        --url https://api.getlago.com/api/v2/plans/{plan_code}/entitlements/seats \
+        --header 'Authorization: Bearer __YOUR_API_KEY__'
+      ```
+      </CodeGroup>
+
+      - [Grant a feature](/v2/api-reference/plan-entitlements/create) with `POST`. `values` lists one item per privilege; leave it out to grant the feature without any value. A feature already granted to the plan returns a `422` error with `value_already_exist` on `feature_code`.
+      - [Set one value](/v2/api-reference/plan-entitlements/update-value) with `PUT` (or [`PATCH`](/v2/api-reference/plan-entitlements/partially-update-value)). The feature must already be granted. A plan value cannot be `null`.
+      - [Delete one value](/v2/api-reference/plan-entitlements/delete-value). The entitlement stays with its other values.
+      - [Remove a feature](/v2/api-reference/plan-entitlements/delete) and all its values. The response returns the removed entitlement with its `deleted_at`.
+  </Tab>
+</Tabs>
+
+## Override entitlements for a contract
+
+Some customers sign a standard plan but negotiate custom entitlements as part of their contract.
+
+**You can override any entitlement value** for a specific contract. Lago stores
+the override on the contract itself, so it applies **only** to that contract.
+The plan and the other contracts keep their values.
+
+Only a `draft`, `pending` or `active` contract can change. Other statuses return
+a `422` error with `contract_not_editable`. When several contracts share the
+same `external_id`, send `contract_code` to pick one.
+
+<CodeGroup>
+```bash Pin a value
+curl --request PUT \
+  --url https://api.getlago.com/api/v2/contracts/{contract_external_id}/entitlements/seats/values/max \
+  --header 'Authorization: Bearer __YOUR_API_KEY__' \
+  --header 'Content-Type: application/json' \
+  --data '{ "value": 30 }'
+```
+
+```bash Remove the plan value for this contract
+curl --request PUT \
+  --url https://api.getlago.com/api/v2/contracts/{contract_external_id}/entitlements/seats/values/min \
+  --header 'Authorization: Bearer __YOUR_API_KEY__' \
+  --header 'Content-Type: application/json' \
+  --data '{ "value": null }'
+```
+
+```bash Follow the plan again
+curl --request DELETE \
+  --url https://api.getlago.com/api/v2/contracts/{contract_external_id}/entitlements/seats/values/max \
+  --header 'Authorization: Bearer __YOUR_API_KEY__'
+```
+
+```bash Grant or restore a feature
+curl --request POST \
+  --url https://api.getlago.com/api/v2/contracts/{contract_external_id}/entitlements \
+  --header 'Authorization: Bearer __YOUR_API_KEY__' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "entitlement": {
+      "feature_code": "sso",
+      "values": [{ "privilege_code": "provider", "value": "okta" }]
+    }
+  }'
+```
+
+```bash Remove a feature from a contract
+curl --request DELETE \
+  --url https://api.getlago.com/api/v2/contracts/{contract_external_id}/entitlements/sso \
+  --header 'Authorization: Bearer __YOUR_API_KEY__'
+```
+</CodeGroup>
+
+- [Pin a value](/v2/api-reference/contract-entitlements/update-value) with `PUT`
+  (or [`PATCH`](/v2/api-reference/contract-entitlements/partially-update-value)).
+  A pinned value stays, even when it equals the plan value: a later change of
+  the plan value does not apply to this contract.
+- Send `null` to remove the plan value for this contract. The plan does not
+  change. Reads then show the privilege with `value: null`, its `plan_value`
+  and `source: "contract"`. A `null` value for a privilege that the plan sets
+  no value for returns a `422` error with `value_is_mandatory`.
+- [Delete the value](/v2/api-reference/contract-entitlements/delete-value) to
+  drop the contract's own value, or its removal of the plan value. The value
+  then follows the plan again, including later changes. A privilege with no
+  contract value or removal returns a `404` error.
+- [Grant a feature](/v2/api-reference/contract-entitlements/create) the plan
+  does not include, or restore a plan feature removed from the contract. A
+  restored feature starts from the plan values. The values sent in the call are
+  pinned. A feature that already applies to the contract returns a `422` error
+  with `value_already_exist` on `feature_code`.
+- [Remove a feature](/v2/api-reference/contract-entitlements/delete). When the
+  plan grants it, only this contract stops getting it. The response returns the
+  entitlement as it applied before the removal.
+
+## Get entitlements for a contract
+
+This endpoint returns the current list of entitled features for a contract:
+
+```bash
+curl --request GET \
+  --url https://api.getlago.com/api/v2/contracts/{contract_external_id}/entitlements \
+  --header 'Authorization: Bearer __YOUR_API_KEY__'
+```
+
+Each value gives the `value` in effect, the `plan_value` set by the plan, and
+its `source`: `contract` when the contract sets or removes the value, `plan`
+when it follows the plan.
+
+```json
+{
+  "contract_entitlements": [
+    {
+      "lago_contract_id": "1a901a90-1a90-1a90-1a90-1a901a901a90",
+      "feature_code": "seats",
+      "source": "plan",
+      "values": [
+        { "privilege_code": "max", "value": 30, "plan_value": 25, "source": "contract" },
+        { "privilege_code": "min", "value": null, "plan_value": 10, "source": "contract" },
+        { "privilege_code": "allow_admin_user", "value": false, "plan_value": false, "source": "plan" }
+      ]
+    }
+  ]
+}
+```
+
+To read one feature, use [retrieve a contract entitlement](/v2/api-reference/contract-entitlements/retrieve).
+The [contract entitlement object](/v2/api-reference/contract-entitlements/object)
+lists every field. For a plan, see [list plan entitlements](/v2/api-reference/plan-entitlements/list)
+and [retrieve a plan entitlement](/v2/api-reference/plan-entitlements/retrieve).
+
+## Track entitlement changes
+
+Lago sends a webhook message for every entitlement change of a plan or a contract:
+
+- `plan_entitlement.created`, when a feature is granted to a plan.
+- `plan_entitlement.updated`, when the privilege values of a plan entitlement change.
+- `plan_entitlement.deleted`, when a feature is removed from a plan.
+- `contract_entitlement.created`, `contract_entitlement.updated` and
+  `contract_entitlement.deleted`, for the same changes on a contract. Lago
+  sends them when entitlement events are enabled for the organization.
+
+## One write per call
+
+Each call grants or removes one feature, or sets or deletes one value. To sync
+several features or values, send one call for each. Calls are not grouped: when
+one call fails, the calls before it stay applied.
+
+Each write sets a state, so a sync can be retried with the remaining calls. A
+`PUT` gives the same result when sent again. When a retry repeats a call that
+already succeeded, two answers mean the state is already reached:
+
+- `POST` returns `422` with `value_already_exist` on `feature_code`: the feature already applies.
+- `DELETE` returns `404`: the feature or value is already gone.
+
+A plan or a contract holds at most 200 entitlements, and a feature at most 50
+values. A value must match the type of its privilege; an integer privilege also
+accepts a string of digits, such as `"10"`. A value of the wrong type returns a
+`422` error with `value_is_invalid`.
+
+## Differences with API v1
+
+| Topic | API v1 | API v2 |
+| --- | --- | --- |
+| Who gets the override | A subscription. | A contract. |
+| Plan writes | `POST /plans/{code}/entitlements` replaces every entitlement of the plan, and `PATCH` merges a map of features. | One feature or one value per call: `POST` grants one feature, `PUT` or `DELETE` on `.../values/{privilege_code}` sets or deletes one value. |
+| Request body | A map of features to privilege values: `{"entitlements": {"seats": {"max": 20}}}`. | One feature with a list of values: `{"entitlement": {"feature_code": "seats", "values": [{"privilege_code": "max", "value": 20}]}}`, or `{"value": 20}` for one value. |
+| Override equal to the plan value | Dropped: the subscription follows the plan for that value. | Pinned: the contract keeps it, even when the plan value changes later. |
+| Remove a plan value for one customer | `DELETE /subscriptions/{external_id}/entitlements/{feature_code}/privileges/{privilege_code}`. | `PUT .../values/{privilege_code}` with `{"value": null}`. Reads show `value: null` with its `plan_value` and `source: "contract"`. |
+| Go back to the plan value | Send the plan value again. | `DELETE .../values/{privilege_code}`. |
+| Read shape | Each privilege gives `value`, `plan_value` and `override_value`. | Each value gives `value`, `plan_value` and `source`. Each entitlement gives its `source`. |
+| Repeated writes | `POST` and `PATCH` set the whole map again. | A repeated `POST` returns `422` with `value_already_exist`, and a repeated `DELETE` returns `404`. See [One write per call](#one-write-per-call). |
+| Webhooks | `plan.updated` and `subscription.updated`. | `plan_entitlement.*` and `contract_entitlement.*`. |
