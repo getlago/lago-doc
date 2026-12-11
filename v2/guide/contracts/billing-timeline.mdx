@@ -67,20 +67,21 @@ The final phase of each card has `billing_interval_cycle_count: null`. The chart
 - The Rate Card's phases count from its start. Send them with the request: like every applied Rate Card of an active Contract, it cannot be edited afterwards.
 - Only one Rate Card may price each Product or Product filter on a Contract, whether its start has passed or not.
 
-The new Rate Card joins the billing cycle in progress on the day you add it. It never bills a cycle that ended before then, even when `start_date` is earlier:
+A `start_date` in the past bills every cycle elapsed since that day, as a Contract created with a past start does. The next billing run, within the hour, bills them at the price of the phase each cycle falls in:
 
-- **Billed in arrears**: the cycle in progress is billed at its end. Usage counts from the start of that cycle, or from `start_date` when it falls inside the cycle.
-- **Billed in advance**: a fixed Rate Card bills the cycle in progress right away. Usage events received before you added the Rate Card are never billed in advance, even when their timestamp falls in the cycle in progress. Events received later are billed as usual when their timestamp falls in the cycle in progress.
-- **`billing_scope: segment`**: the parts of the cycle in progress that ended before you added the Rate Card are not billed.
+- **Billed in arrears**: each elapsed cycle is billed, with the usage of that cycle, then the cycle in progress at its end.
+- **Billed in advance**: a fixed Rate Card bills each elapsed cycle and the cycle in progress. Usage is billed in advance when an event is received, in the cycle of its timestamp, an elapsed cycle included. Events received before you added the Rate Card are not billed.
 - **Future `start_date`**: nothing is billed before that day.
 
-The Contract below started on September 1, 2027, with monthly cycles on the first of the month. On November 10, a monthly fixed Rate Card billed in arrears at 10 USD is added.
+The Contract below started on July 1, 2027, with monthly cycles on the first of the month. On November 10, a monthly fixed Rate Card billed in arrears at 10 USD is added.
 
-| `start_date` sent | `effective_date` | Billed on December 1 for November |
-| --- | --- | --- |
-| `2027-09-01` | September 1 | 10 USD for the whole cycle. September and October are not billed. |
-| None | November 10 | 7 USD, prorated for November 10 to December 1, 21 of 30 days, when the Rate Card prorates. |
-| `2027-12-15` | December 15 | Nothing. Its first cycle, December 15 to January 1, is billed on January 1. |
+| `start_date` sent | `effective_date` | Billed on November 10 | Billed on December 1 for November |
+| --- | --- | --- | --- |
+| `2027-09-01` | September 1 | 10 USD for September and 10 USD for October. | 10 USD for the whole cycle. |
+| None | November 10 | Nothing. | 7 USD, prorated for November 10 to December 1, 21 of 30 days, when the Rate Card prorates. |
+| `2027-12-15` | December 15 | Nothing. | Nothing. Its first cycle, December 15 to January 1, is billed on January 1. |
+
+With a first phase of two free cycles, the `2027-09-01` Rate Card bills September and October at 0 USD, then November at 10 USD.
 
 The amounts assume one unit, with no taxes or other adjustments.
 
