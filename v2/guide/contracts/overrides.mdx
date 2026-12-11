@@ -29,10 +29,12 @@ Create the Contract with a future `started_at` when you need to adjust its terms
 | Remove a pricing override | Set `rate_override: null` on the phase. This does not delete the phase. |
 | Add or delete a phase | Use the [create](/v2/api-reference/contract-rate-phases/create) or [delete phase](/v2/api-reference/contract-rate-phases/delete) operation. |
 | Change a fixed quantity or billing anchor | [Update the applied Rate Card](/v2/api-reference/contract-applied-rate-cards/update) with `units` or `billing_anchor_date`. |
-| Add a Rate Card in the same currency | [Create an applied Rate Card](/v2/api-reference/contract-applied-rate-cards/create). |
+| Add a Rate Card in the same currency | [Create an applied Rate Card](/v2/api-reference/contract-applied-rate-cards/create), with a `start_date` to start it after the Contract. |
 | Remove a Rate Card | [Delete the applied Rate Card](/v2/api-reference/contract-applied-rate-cards/delete). |
 
 Only one Rate Card may price each Product or Product filter combination on a Contract.
+
+An applied Rate Card never starts before its Contract: a `start_date` before the Contract's start starts it on the Contract's start. When you move the Contract's `started_at`, a Rate Card starting on the previous start day moves with it. A Rate Card starting on a later day keeps that day, unless the new start passes it. Lago does not keep the `start_date` you sent, so a Rate Card moved to the Contract's start follows the Contract from then on.
 
 ## Example
 
