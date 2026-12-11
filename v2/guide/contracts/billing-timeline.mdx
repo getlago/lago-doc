@@ -62,7 +62,7 @@ The final phase of each card has `billing_interval_cycle_count: null`. The chart
 
 [Create an applied Rate Card](/v2/api-reference/contract-applied-rate-cards/create) on an `active` Contract to price a new Product from a chosen day, without changing the Plan or moving the customer to another Plan. The Contract's other Rate Cards and their billing are unchanged. The dashboard does not support this yet.
 
-- `start_date` is a day, `YYYY-MM-DD`, in the past or in the future. It starts at midnight in the customer's timezone (the customer's, then the billing entity's, then UTC). Without it, the Rate Card starts on the day of the request. A day before the Contract's start starts the Rate Card with the Contract.
+- `start_date` is a day, `YYYY-MM-DD`, in the past or in the future, before the Contract's end. A day on or after the end, planned or set by a termination, returns a `start_date_after_contract_end` error. It starts at midnight in the customer's timezone (the customer's, then the billing entity's, then UTC). Without it, the Rate Card starts on the day of the request. A day before the Contract's start starts the Rate Card with the Contract.
 - The response returns the resulting start in `effective_date`, and the billing anchor in `billing_anchor_date`: the Contract's, unless you send one.
 - The Rate Card's phases count from its start. Send them with the request: like every applied Rate Card of an active Contract, it cannot be edited afterwards.
 - Only one Rate Card may price each Product or Product filter on a Contract, whether its start has passed or not.
@@ -72,7 +72,7 @@ The new Rate Card joins the billing cycle in progress on the day you add it. It 
 - **Billed in arrears**: the cycle in progress is billed at its end. Usage counts from the start of that cycle, or from `start_date` when it falls inside the cycle.
 - **Billed in advance**: a fixed Rate Card bills the cycle in progress right away. Usage events received before you added the Rate Card are never billed in advance, even when their timestamp falls in the cycle in progress. Events received later are billed as usual when their timestamp falls in the cycle in progress.
 - **`billing_scope: segment`**: the parts of the cycle in progress that ended before you added the Rate Card are not billed.
-- **Future `start_date`**: nothing is billed before that day. A Rate Card that starts after the Contract ends is saved but never billed.
+- **Future `start_date`**: nothing is billed before that day.
 
 The Contract below started on September 1, 2027, with monthly cycles on the first of the month. On November 10, a monthly fixed Rate Card billed in arrears at 10 USD is added.
 
