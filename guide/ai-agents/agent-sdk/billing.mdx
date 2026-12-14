@@ -116,7 +116,7 @@ See [Charges with filters](/guide/plans/charges/charges-with-filters) for the fi
 
 - **OpenRouter's public model list** for native OpenAI, Anthropic, Mistral, and Gemini clients. No credentials.
 - **The AWS Bedrock Price List Bulk API** for Bedrock, parsed per region. No credentials.
-- **Cloudflare's own model catalog** for Workers AI. Needs a Cloudflare account id and API token. See [Cloudflare AI Gateway](/guide/ai-agents/agent-sdk/cloudflare#workers-ai-is-priced-from-cloudflares-own-catalog).
+- **Cloudflare's own model catalog** for Workers AI. Needs a Cloudflare account id and API token. See [Cloudflare AI Gateway](/guide/ai-agents/agent-sdk/cloudflare#workers-ai-is-priced-from-cloudflare’s-own-catalog).
 - **Ramp Router's own model catalog** for calls through Router: the rates Router bills, rather than a public listing. The catalog is account-scoped, and `wrap()` reads the Router key from the client you pass in. See [Ramp Router](/guide/ai-agents/agent-sdk/ramp-router#price-mode).
 
 Tables refresh in the background on the queue thread, so your LLM call is never slowed down waiting on a price.
@@ -145,7 +145,7 @@ Set `markup` to resell at a profit. `1.2` means the customer pays your cost plus
 
 **Audio and image tokens are priced at the text rate.** They sit inside `input`/`output`, so they are billed, but at the model's text price rather than its modality price. Providers often charge considerably more for audio. If your workload is audio-heavy, bill it in token mode using `llm_audio_input_tokens` and `llm_audio_output_tokens` and set your own rate.
 
-**Long-context and service-tier rates are not modelled.** Some providers raise the per-token rate above a context threshold, and discount batch or flex tiers. The SDK prices everything at the model's base rate. The exception is Ramp Router, where the response names the tier it was served at: a non-default tier there is a reported price miss rather than a base-rate charge. See [Ramp Router](/guide/ai-agents/agent-sdk/ramp-router#only-the-default-tier-is-priced).
+**Long-context and service-tier rates are not modeled.** Some providers raise the per-token rate above a context threshold, and discount batch or flex tiers. The SDK prices everything at the model's base rate. The exception is Ramp Router, where the response names the tier it was served at: a non-default tier there is a reported price miss rather than a base-rate charge. See [Ramp Router](/guide/ai-agents/agent-sdk/ramp-router#only-the-default-tier-is-priced).
 
 **A price miss never drops usage.** If the table has not warmed up on the very first call, or the model is missing from the source, the SDK falls back to token-count events and reports a `PricingUnavailableError` through `on_error`. It never bills zero and never drops the call.
 
