@@ -123,12 +123,12 @@ That distinction is worth real money, not just correctness. Cloudflare's catalog
 
 Cloudflare added TypeSafe's [Jev](https://developers.cloudflare.com/ai/models/typesafe/jev/) to its catalog in September 2026, so gateway traffic can reach it without any change on the Lago side. Nothing about the integration is Jev-specific: it is a model behind the proxy, and the gateway meters it the same way it meters everything else.
 
-What makes it worth calling out is the price. Jev charges for input and nothing for output, at rates well below conversational LLMs, because its responses are short structured decisions rather than prose. Moving a classification, routing, or scoring step off a frontier model and onto something in that class changes unit economics sharply — and because your billing reads the model that actually served each request, your customer pricing does not have to be rewritten to follow.
+What makes it worth calling out is the price. Jev charges for input and nothing for output, at rates well below conversational LLMs, because its responses are short structured decisions rather than prose. Moving a classification, routing, or scoring step off a frontier model and onto something in that class changes unit economics sharply. Because your billing reads the model that actually served each request, your customer pricing does not have to be rewritten to follow.
 
 That is the general case. A gateway means the model behind a request is a deployment decision, not a billing decision.
 
 <Warning>
-  **Verify the resolved model id before trusting the rollup.** Workers AI detection keys off an id starting with `@cf/`. Cloudflare publishes Jev under the slug `typesafe/jev`, and a resolved id that does not carry the `@cf/` prefix will not be stamped `provider: "workers-ai"` — it falls through to token events rather than being priced from Cloudflare's catalog. That is a price miss, not a wrong charge, but check one log entry against the counter in Lago before relying on it.
+  **Verify the resolved model id before trusting the rollup.** Workers AI detection keys off an id starting with `@cf/`. Cloudflare publishes Jev under the slug `typesafe/jev`, and a resolved id that does not carry the `@cf/` prefix will not be stamped `provider: "workers-ai"`: it falls through to token events rather than being priced from Cloudflare's catalog. That is a price miss, not a wrong charge, but check one log entry against the counter in Lago before relying on it.
 </Warning>
 
 <Note>
@@ -293,11 +293,11 @@ You can run both, but only over **different traffic**. The two paths share no id
 | Anthropic (`messages.create`) | Cache hit skipped | Billed as a normal call |
 | Mistral, Gemini, Bedrock | Billed as a normal call | Billed as a normal call |
 
-An older or custom OpenAI client without `with_raw_response` also falls back to the plain path with no detection. If you rely on gateway caching for cost control, use the backfill path — it handles cache hits for every provider, streaming included, because Cloudflare logs them with zero tokens and zero cost.
+An older or custom OpenAI client without `with_raw_response` also falls back to the plain path with no detection. If you rely on gateway caching for cost control, use the backfill path. It handles cache hits for every provider, streaming included, because Cloudflare logs them with zero tokens and zero cost.
 
-**Cloudflare's metered `cost` excludes reasoning tokens.** It is exact on input, output, cache reads, and cache writes, but additive reasoning tokens are left out. On two measured thinking-heavy Gemini calls the reported cost came to roughly 4% of what Google actually charged — 22.8× and 39.6× under. For models that do not reason, the backfill figure is the one to bill on; for a thinking-heavy workload, meter it in token mode and price the reasoning tokens yourself.
+**Cloudflare's metered `cost` excludes reasoning tokens.** It is exact on input, output, cache reads, and cache writes, but additive reasoning tokens are left out. On two measured thinking-heavy Gemini calls the reported cost came to roughly 4% of what Google actually charged, 22.8× and 39.6× under. For models that do not reason, the backfill figure is the one to bill on; for a thinking-heavy workload, meter it in token mode and price the reasoning tokens yourself.
 
-**Cloudflare does not normalize `usage_metadata` key casing.** It passes through whatever convention the underlying provider used: Anthropic and OpenAI entries come back snake_case (`input_cached_tokens`), while a captured Gemini entry used camelCase (`reasoningTokens`). The adapter checks both forms for every field it maps, but that is observed behavior across two providers, not a documented Cloudflare guarantee — a provider using a third convention could report tokens the adapter reads as zero. If you add a provider to your gateway, verify one log entry against the counter in Lago before trusting the rollup.
+**Cloudflare does not normalize `usage_metadata` key casing.** It passes through whatever convention the underlying provider used: Anthropic and OpenAI entries come back snake_case (`input_cached_tokens`), while a captured Gemini entry used camelCase (`reasoningTokens`). The adapter checks both forms for every field it maps, but that is observed behavior across two providers, not a documented Cloudflare guarantee. A provider using a third convention could report tokens the adapter reads as zero. If you add a provider to your gateway, verify one log entry against the counter in Lago before trusting the rollup.
 
 ## Next steps
 
