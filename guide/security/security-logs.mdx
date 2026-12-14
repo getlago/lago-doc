@@ -6,6 +6,8 @@ description: "Security logs track critical actions related to team management, a
 ## Overview
 Security logs provide a detailed record of security-sensitive actions performed within your organization. They help you answer questions like: *Who invited this user? When was this API key rotated? Who modified this webhook endpoint?*
 
+Lago keeps security logs for 90 days. Older entries are not returned.
+
 ## Permissions
 - Only **Admin** users can view security logs.
 - Account Managers and Finance/Analyst roles **cannot** view security logs.
@@ -25,7 +27,7 @@ Security logs provide a detailed record of security-sensitive actions performed 
     LAGO_URL="https://api.getlago.com"
     API_KEY="__YOUR_API_KEY__"
 
-    curl --location --request GET "$LAGO_URL/api/v1/security_logs" \
+    curl --location --request GET "$LAGO_URL/api/v1/security_logs?from_date=2025-03-01&to_date=2025-03-31" \
       --header "Authorization: Bearer $API_KEY" \
       --header 'Content-Type: application/json'
     ```
@@ -118,7 +120,7 @@ Below is the exhaustive list of security events tracked by Lago.
 ## Filtering security logs
 You can filter security logs using the following criteria, either through the UI or via the API:
 
-- **Log date**: Filter by `from_date` and `to_date`;
+- **Log date**: Filter by `from_date` and `to_date`. On the API, `to_date` is required: a request without it returns a `422` error;
 - **User**: Filter by the users who performed the action, with `user_ids` (multi-select);
 - **API key**: Filter by the API keys the events relate to, with `api_key_ids` (multi-select);
 - **Log type**: Filter by category, with `log_types`, using one or more of `user`, `role`, `api_key`, `webhook_endpoint`, `export`, `integration`, `billing_entity` and `organization` (multi-select); and
