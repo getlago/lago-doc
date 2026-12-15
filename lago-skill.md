@@ -29,7 +29,7 @@ Use this skill when a task involves Lago billing architecture, API integration, 
   - US Cloud: `https://api.getlago.com/api/v1`
   - EU Cloud: `https://api.eu.getlago.com/api/v1`
   - Self-hosted: the Lago API origin followed by `/api/v1`
-- Confirm the deployment, organization, and environment before constructing URLs or operational instructions. For the Product MCP, pass the selected base URL through `LAGO_API_URL`.
+- Confirm the deployment, organization, and environment before constructing URLs or operational instructions. For the hosted Product MCP on Lago Cloud, use `https://mcp.getlago.com/mcp` (US) or `https://mcp.eu.getlago.com/mcp` (EU) with a Lago API key. For the Product MCP Docker image, pass the selected base URL through `LAGO_API_URL`.
 - Do not invent an OAuth flow, sandbox, endpoint, field, permission, price, or product limit that Lago has not published.
 
 ## Integration workflow
