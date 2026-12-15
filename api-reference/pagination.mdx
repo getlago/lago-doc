@@ -11,9 +11,10 @@ Paginated responses include a `meta` object that provides detailed pagination in
 - `prev_page`: The previous page number, or `null` on the first page.
 - `total_pages`: The total number of pages.
 - `total_count`: The total number of records available.
+- `total_count_cached_at`: On the lists that cache their count, when `total_count` and `total_pages` were computed.
 
 <Note>
-  On the invoice and fee lists, `total_count` and `total_pages` are cached for up to 30 minutes per set of filters, and on the event lists for up to 5 minutes, so they can lag behind records created or removed in the meantime. They are counted again when you request the last page, or when a page comes back with fewer records than `per_page`. To read every record, follow `next_page` until it is `null` instead of requesting pages up to the first `total_pages` you received. Events filtered on `external_subscription_id` are always counted exactly.
+  On the invoice and fee lists, `total_count` and `total_pages` are cached for up to 30 minutes per set of filters, and on the event lists for up to 5 minutes, so they can lag behind records created or removed in the meantime. They are counted again when you request the last page, or when a page comes back with fewer records than `per_page`, and `total_count_cached_at` gives the time of the last count. To read every record, follow `next_page` until it is `null` instead of requesting pages up to the first `total_pages` you received. Events filtered on `external_subscription_id` are always counted exactly.
 </Note>
 
 <RequestExample>
@@ -73,4 +74,8 @@ Paginated responses include a `meta` object that provides detailed pagination in
 
 <ResponseField name="meta.total_count" type="number" required>
   The total number of records. On the invoice and fee lists, it can be cached for up to 30 minutes, and on the event lists for up to 5 minutes.
+</ResponseField>
+
+<ResponseField name="meta.total_count_cached_at" type="string" >
+  The time at which `total_count` and `total_pages` were computed, in ISO 8601 UTC (for example `2026-12-15T10:00:00Z`). Returned only on the invoice, fee and event lists, which cache their count. Absent on events filtered on `external_subscription_id`, which are always counted exactly.
 </ResponseField>
