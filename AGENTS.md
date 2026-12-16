@@ -17,6 +17,7 @@ Use this repository to improve Lago's public developer documentation. Preserve t
 - Explain approval and validation boundaries for financial or destructive actions.
 - Keep agent-discovery pages machine-readable without adding them to visible navigation unless requested.
 - Write headings in sentence case ("Migration steps", not "Migration Steps"). Product names and code keep their own case.
+- The docs have two versions: v1 (Subscriptions, at the repository root) and v2 (Contracts, under `v2/`). Apply a change to both when the page or topic exists in both, adapting links, endpoints (`/api/v1` or `/api/v2`) and terms (subscriptions and charges in v1; Contracts, Products and Rate Cards in v2). Features v2 does not cover, such as wallets or the product MCP server, stay in v1.
 
 ## Validation
 

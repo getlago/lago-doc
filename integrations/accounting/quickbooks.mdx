@@ -1,459 +1,303 @@
 ---
 title: "QuickBooks"
-description: "Sync Lago billing data to QuickBooks Online via n8n."
+description: "Sync your Lago customers, invoices, credit notes and payments to QuickBooks Online in real time."
 ---
 
-<Warning>
-**Community maintained**: This integration is built and maintained by the Lago community. It is not an official Lago integration.
-</Warning>
-
-## Overview
-
-Sync your Lago billing data to QuickBooks Online automatically using this community-maintained integration.
-It uses n8n as middleware to transform Lago webhooks into QuickBooks API calls, so your accounting records stay in sync with your billing.
-
-## How it works
-
-The integration uses **[n8n](https://n8n.io/)** (a workflow automation platform) as middleware between Lago and [QuickBooks Online](https://quickbooks.intuit.com/).
-
 <Info>
-**Bring your own n8n.** This integration requires your own [n8n](https://n8n.io/) account (self-hosted or [Cloud](https://n8n.io/cloud/)).
-n8n is a third-party service with its own pricing. You are responsible for managing and paying for your instance.
+**PREMIUM ADD-ON** ✨
+
+This integration is available upon request only. Please **[contact us](mailto:hello@getlago.com)** to get access to this premium integration.
 </Info>
 
-```mermaid
-graph LR
-  A[Lago Billing] -->|Webhooks HMAC Signed| B[n8n Middleware]
-  B -->|OAuth2 API REST Calls| C[QuickBooks Online]
-```
+Lago computes the bill: usage, plans, coupons, credits and taxes. QuickBooks Online keeps the books. This integration books every Lago invoice, credit note and payment in QuickBooks with the same amounts, to the cent, so nobody re-enters them.
 
-### What gets synced
+## Connecting Lago to QuickBooks
 
-| Lago Event | QuickBooks Action | Description |
-|------------|-------------------|-------------|
-| `customer.created` | Create/Update Customer | Creates customer record with billing details |
-| `customer.updated` | Update Customer | Updates existing customer information |
-| `invoice.created` | Create Invoice | Creates invoice with line items and taxes |
-| `invoice.one_off_created` | Create Invoice | Creates one-off invoice |
-| `credit_note.created` | Create Credit Memo | Creates credit memo for refunds/adjustments |
-| `invoice.payment_status_updated` | Create Payment (if succeeded) | Records successful payments |
-| `invoice.voided` | Void Invoice | Voids invoice in QuickBooks |
+Each connection links Lago to one QuickBooks company. You can create several connections, but a QuickBooks company can only be connected once per Lago organization.
 
-### Key features
+1. In Lago, navigate to **Integrations > QuickBooks**;
+2. Create a **new QuickBooks connection** (**Add a connection** if one already exists);
+3. Assign a unique **name** and **code** to the connection;
+4. Turn on **Sandbox company** if you connect a QuickBooks sandbox company;
+5. Select the objects to sync (see below); and
+6. Sign in to QuickBooks in the window that opens and **grant access** to your company.
 
-<CardGroup cols={3}>
-  <Card title="Auto-create customers" icon="user-plus">
-    Creates QuickBooks customers on-the-fly when processing invoices.
-  </Card>
-  <Card title="Exact tax override" icon="percent">
-    Uses Lago's tax calculations instead of QuickBooks tax rates.
-  </Card>
-  <Card title="Duplicate prevention" icon="shield-check">
-    Checks for existing records before creating new ones.
-  </Card>
-  <Card title="Item mapping" icon="right-left">
-    Map Lago item codes to QuickBooks products/services.
-  </Card>
-  <Card title="Batch processing" icon="layer-group">
-    Handle high-volume invoice creation with concurrency control.
-  </Card>
-  <Card title="Retry logic" icon="rotate">
-    Automatic retries with exponential backoff for transient failures.
-  </Card>
-</CardGroup>
-
-## Prerequisites
-
-<AccordionGroup>
-  <Accordion title="Required accounts" icon="key" defaultOpen>
-    1. **Lago account** with API and webhook endpoints access
-    2. **QuickBooks Online account** (Essentials, Plus, or Advanced)
-    3. **n8n instance**: [n8n Cloud](https://n8n.io/cloud/) or [self-hosted](https://docs.n8n.io/hosting/)
-  </Accordion>
-
-  <Accordion title="QuickBooks developer setup" icon="screwdriver-wrench">
-    1. Create a [QuickBooks Developer account](https://developer.intuit.com/)
-    2. Create a new app in the Developer Portal
-    3. Note your **Client ID** and **Client Secret**
-    4. Set the OAuth2 redirect URI to `https://your-n8n-instance.com/rest/oauth2-credential/callback`
-  </Accordion>
-
-  <Accordion title="Technical requirements" icon="microchip">
-    - n8n version **0.235.0** or higher
-    - HTTPS endpoint for webhook receiver (required for production)
-    - QuickBooks Online API access (included with QB Online subscriptions)
-  </Accordion>
-</AccordionGroup>
-
-## Installation
-
-<Steps>
-  <Step title="Deploy the n8n workflow" icon="download">
-    <Tabs>
-      <Tab title="Import from file">
-        1. Download `lago-quickbooks-main.json` from the [GitHub repository](https://github.com/getlago/lago-quickbooks-integration)
-        2. In n8n, go to **Workflows** → **Add workflow**
-        3. Click the **⋮** menu → **Import from file**
-        4. Select the downloaded file and click **Import**
-      </Tab>
-      <Tab title="Import from URL (n8n Cloud)">
-        1. In n8n, go to **Workflows** → **Add workflow**
-        2. Click **Import from URL**
-        3. Enter: `https://raw.githubusercontent.com/getlago/lago-quickbooks-integration/main/lago-quickbooks-main.json`
-        4. Click **Import**
-      </Tab>
-    </Tabs>
-
-    The workflow will be created with 47 nodes pre-configured.
-  </Step>
-
-  <Step title="Configure QuickBooks OAuth2 credentials" icon="lock">
-    1. In n8n, click **+** → **Credentials** → **Add credential**
-    2. Search for **QuickBooks OAuth2 API**
-    3. Fill in the details:
-
-    | Field | Value |
-    |-------|-------|
-    | **Credential name** | `QuickBooks OAuth2` |
-    | **Client ID** | From QuickBooks Developer Portal → Your App → Keys & credentials |
-    | **Client Secret** | From QuickBooks Developer Portal → Your App → Keys & credentials |
-    | **Environment** | `sandbox` for testing, `production` for live data |
-    | **Scope** | `com.intuit.quickbooks.accounting` |
-
-    4. Click **Connect my account**, authorize in QuickBooks, then **Save**
-
-    <Warning>
-    The workflow expects the credential to be named **exactly** `QuickBooks OAuth2`. All 14 QuickBooks nodes reference it by name, so a different name means updating each one manually.
-    </Warning>
-  </Step>
-
-  <Step title="Configure the workflow" icon="gear">
-    The workflow has two configuration nodes.
-
-    #### HMAC Signature node
-
-    Open the **Verify HMAC Signature** node and edit the `CONFIG` object:
-
-    ```javascript
-    const CONFIG = {
-      LAGO_WEBHOOK_SECRET: 'your_lago_webhook_secret_here',  // REQUIRED
-      BYPASS_SIGNATURE: true,  // Set to false in production
-
-      QB_ENVIRONMENT: 'sandbox',  // REQUIRED: 'sandbox' or 'production'
-      QB_REALM_ID: 'your_quickbooks_company_id',  // REQUIRED
-      QB_DEFAULT_ITEM_ID: '1',  // REQUIRED: Fallback QB Item ID
-      QB_DISCOUNT_ACCOUNT_ID: '1'  // QB Account ID for discounts
-    };
-    ```
-
-    | Field | Required | Description |
-    |-------|----------|-------------|
-    | `LAGO_WEBHOOK_SECRET` | Yes | From Lago → Developers → Webhooks → HMAC signature token |
-    | `QB_ENVIRONMENT` | Yes | `sandbox` for testing, `production` for live |
-    | `QB_REALM_ID` | Yes | Your QuickBooks company ID (see below) |
-    | `QB_DEFAULT_ITEM_ID` | Yes | Default QuickBooks Item ID, see [Item mapping](#item-mapping) |
-    | `QB_DISCOUNT_ACCOUNT_ID` | No | Account ID for discounts/credits |
-    | `BYPASS_SIGNATURE` | No | Skip signature verification (dev only) |
-
-    <AccordionGroup>
-      <Accordion title="How to find your QB_REALM_ID">
-        Log into QuickBooks Online and look at the URL:
-        `https://app.qbo.intuit.com/app/homepage?realmId=123456789`
-
-        The number after `realmId=` is your Realm ID. Alternatively, use the [API Explorer](https://developer.intuit.com/app/developer/qbo/docs/api/accounting/most-commonly-used/companyinfo) and look for `CompanyInfo.Id`.
-      </Accordion>
-      <Accordion title="How to find your QB_DEFAULT_ITEM_ID">
-        Go to QuickBooks → **Settings** → **Products and Services**, click an item, and grab the ID from the URL:
-        `https://qbo.intuit.com/app/item?id=1`. Here, the Item ID is `1`.
-      </Accordion>
-    </AccordionGroup>
-
-    #### Item Mappings Config node
-
-    Open the **Item Mappings Config** node and edit the `MAPPINGS` object:
-
-    ```javascript
-    const MAPPINGS = {
-      ITEM_MAPPINGS: {
-        // 'startup_plan': '5',
-        // 'premium_plan': '12',
-      },
-      ITEM_FALLBACK_ID: '1',  // REQUIRED: Same as QB_DEFAULT_ITEM_ID
-
-      QB_TAX_CODE_ID: '',  // REQUIRED if you charge tax
-
-      DISCOUNT_MAPPINGS: {},
-      DISCOUNT_FALLBACK_ACCOUNT_ID: '1'
-    };
-    ```
-
-    See [Item mapping](#item-mapping) and [Tax mapping](#tax-mapping) below for details.
-  </Step>
-
-  <Step title="Get your webhook URL" icon="link">
-    1. In n8n, open the workflow and click the **Lago Webhook Receiver** node
-    2. Copy the **Production URL** (e.g., `https://your-n8n.com/webhook/lago-webhook`)
-
-    <Info>
-    For production, you need an HTTPS webhook URL. n8n Cloud provides this automatically. For self-hosted n8n, ensure your instance is accessible via HTTPS.
-    </Info>
-  </Step>
-
-  <Step title="Configure Lago webhooks" icon="webhook">
-    1. In Lago, go to **Developers** → **Webhooks** → **Add a webhook endpoint**
-    2. Paste the n8n webhook URL from the previous step
-    3. Enable **HMAC signature** (strongly recommended)
-    4. Copy the **HMAC signature token** and paste it into the `LAGO_WEBHOOK_SECRET` field in n8n
-    5. Set `BYPASS_SIGNATURE: false` for production
-  </Step>
-
-  <Step title="Activate the workflow" icon="play">
-    In n8n, toggle the workflow to **Active** (top right). The workflow now listens for Lago webhooks.
-  </Step>
-</Steps>
-
-## Item mapping
-
-Item mapping connects Lago billing items to QuickBooks products/services, so you can track revenue by product line.
-
-When Lago sends an invoice, each fee includes an `item.code` (e.g., `"premium_plan"`). The workflow looks it up in `ITEM_MAPPINGS` and uses the matched QuickBooks Item ID, or falls back to `ITEM_FALLBACK_ID` if there is no match.
-
-<Steps>
-  <Step title="Find your QuickBooks Item IDs">
-    Go to QuickBooks → **Settings** → **Products and Services**, click an item, and note the ID from the URL.
-  </Step>
-  <Step title="List your Lago item codes">
-    In Lago, check **Billable metrics** and **Plans** for the `code` field on each item.
-  </Step>
-  <Step title="Create the mapping">
-    Edit the **Item Mappings Config** node in n8n:
-
-    ```javascript
-    ITEM_MAPPINGS: {
-      'startup_monthly': '10',    // QB: "Subscription Revenue"
-      'premium_monthly': '10',    // QB: "Subscription Revenue"
-      'api_calls': '20',          // QB: "Usage Revenue"
-      'storage_gb': '20',         // QB: "Usage Revenue"
-      'onboarding_fee': '30',     // QB: "Professional Services"
-    },
-    ITEM_FALLBACK_ID: '1',        // QB: "Services" (for unmapped items)
-    ```
-  </Step>
-</Steps>
+Lago is now connected to QuickBooks. It starts fetching your QuickBooks items and accounts right away.
 
 <Tip>
-**Keep it simple.** You can map everything to a single QB item, group items by category, or go one-to-one. Pick the granularity that matches your accounting needs.
+The QuickBooks sign-in opens in a pop-up window. If nothing opens, allow pop-ups for Lago in your browser.
 </Tip>
 
-## Tax mapping
+### Sandbox and production companies
+The **Sandbox company** toggle is set once, when you create the connection. You can't change it afterwards. To use both a sandbox and a production company, create two connections, one for each.
 
-The integration uses QuickBooks' **tax override** feature, so Lago's exact tax amounts show up in QuickBooks whatever QB's own tax rates are. No recalculation, no rounding surprises.
+### Enable syncs
+Some objects always sync. Others are your choice, and you can change them later by editing the connection:
 
-Under the hood:
-- Line items are marked `TAX` or `NON` based on Lago data
-- The exact tax total from Lago is set via `TxnTaxDetail.TotalTax`
-- The API uses `minorversion=70` to enable the override
+- `Accounts`: Fetch accounts from QuickBooks *(always on)*;
+- `Customers`: Create or link customers in QuickBooks *(always on)*;
+- `Items`: Fetch products and services from QuickBooks *(always on)*;
+- `Invoices`: Sync invoices to QuickBooks *(optional)*;
+- `Credit notes`: Sync credit notes to QuickBooks *(optional)*; and
+- `Payments`: Sync payments to QuickBooks *(optional)*.
 
-<Steps>
-  <Step title="Find your Tax Code ID">
-    Use the [API Explorer](https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/taxcode) to query:
+### Re-authenticate or delete a connection
+From the connection page, the actions menu offers:
 
-    ```sql
-    SELECT Id, Name FROM TaxCode WHERE Active = true
-    ```
+- **Edit connection**: rename the connection or change the synced objects;
+- **Re-authenticate**: sign in to QuickBooks again, for example after the authorization expired. You must sign in to the **same company** as the one first connected. If you choose another company, Lago refuses it and stops every call to QuickBooks for this connection until you re-authenticate with the original company; and
+- **Delete connection**: stops all syncs, removes the links between Lago customers and QuickBooks, and deletes the stored QuickBooks authorization. Records already created in QuickBooks are not deleted.
 
-    Use the ID of the **taxable** code (e.g., `"TAX"` → `Id: "2"`), **not** `"NON"`.
-  </Step>
-  <Step title="Set the tax code">
-    In the **Item Mappings Config** node:
+## Mapping items between Lago and QuickBooks
+To sync invoices, credit notes and payments, Lago maps each Lago object to a QuickBooks item, tax code or account. Open the connection, then the **Item mappings** tab. It has three lists: **Default**, **Add-ons** and **Billable metrics**.
 
-    ```javascript
-    QB_TAX_CODE_ID: '2',  // Your taxable code ID. Leave empty if no tax.
-    ```
-  </Step>
-  <Step title="Test it">
-    Create a test invoice with tax in Lago and verify the exact amounts match in QuickBooks.
-  </Step>
-</Steps>
+Follow these steps to map an item:
+- **Open the QuickBooks connection** in Lago and go to **Item mappings**;
+- **Select the Lago object** to map;
+- **Pick the QuickBooks item, tax code or account** from the list Lago fetched from your company; and
+- **Click 'Save'** to finalize the mapping.
 
-<Accordion title="Troubleshooting tax issues" icon="bug">
-  **Tax amount doesn't match.** Verify `QB_TAX_CODE_ID` is set and points to a taxable code (not "NON").
+The list shows active QuickBooks records only. If you just created an item or an account in QuickBooks, use the refresh button in the mapping drawer to fetch it.
 
-  **QuickBooks recalculates tax.** Ensure `minorversion=70` is in the API URL. The workflow includes it by default, so check the node settings if you have modified them.
-</Accordion>
+<Info>
+When your organization has several billing entities, you can set mappings per billing entity. Lago looks for the billing entity's mapping first, then its fallback item, then the mapping and fallback item set for all billing entities.
+</Info>
 
-## Understanding the flow
+### Mapping a fallback item (mandatory)
+The fallback item is the QuickBooks item Lago uses for any line whose Lago object has no mapping of its own: an unmapped billable metric, add-on, subscription fee, minimum commitment, coupon, prepaid credit or credit note.
 
-### Workflow architecture
+It never stands in for the tax code, the payment account or the refund account.
 
-```mermaid
-graph TD
-  A[Webhook Receiver] --> B[Verify HMAC Signature]
-  B --> C[Item Mappings Config]
-  C --> D[Route by Webhook Type]
-  D --> E[Customer Created]
-  D --> F[Customer Updated]
-  D --> G[Invoice Created]
-  D --> H[Credit Note Created]
-  D --> I[...]
-```
+<Info>
+This mapping follows a one-to-many structure: one fallback item covers every unmapped object.
+</Info>
 
-### Event flows
+### Mapping a tax code (mandatory)
+Map **Taxes** to a QuickBooks tax code with a **0% rate**. Lago refuses any other code: codes with a rate are disabled in the picker. See [how taxes reach QuickBooks](#how-taxes-reach-quickbooks) for the reason.
 
-<AccordionGroup>
-  <Accordion title="Customer Created/Updated" icon="user">
-    ```mermaid
-    graph LR
-      A[Transform Customer Data] --> B[Lookup Customer in QB] --> C[Prepare Upsert] --> D[Create/Update Customer]
-    ```
+If the mapped code later gets a rate in QuickBooks, or is removed, the mapping list shows a warning and Lago refuses to sync documents until you map a 0% code again.
 
-    Deduplicates by `DisplayName`: updates if found, creates if not.
-  </Accordion>
+### Mapping payment and refund accounts
+Two mappings of the **Default** list set the QuickBooks accounts money moves through. Map each one to an account of your company, usually a bank account.
 
-  <Accordion title="Invoice Created" icon="file-invoice" defaultOpen>
-    ```mermaid
-    graph LR
-      A[Transform Invoice] --> B[Map Items] --> C[Lookup Customer]
-      C -->|Not found| D[Create Customer] --> E[Finalize Invoice]
-      C -->|Found| E
-      E --> F[Lookup Invoice]
-      F -->|Exists| G[Skip - duplicate]
-      F -->|Not found| H[Create Invoice in QB]
-    ```
+| Mapping | What it controls in QuickBooks | When it is not mapped |
+| --- | --- | --- |
+| **Payments** | The account each payment is deposited to | QuickBooks deposits payments to **Undeposited Funds** |
+| **Refunds** | The account each refund receipt is paid from | Refunds are paid from the **Payments** account. Without either mapping, Lago refuses the refund with the error `refund_account_missing` |
 
-    Auto-creates missing customers and prevents duplicates by checking `DocNumber`.
-  </Accordion>
+Map both when money comes in and goes out through different accounts. For example, payments go to **Undeposited Funds** or a payment provider clearing account, then reach your bank as grouped deposits, while refunds leave your bank account directly. When both go through the same account, map **Payments** only.
 
-  <Accordion title="Credit Note Created" icon="file-circle-minus">
-    Same flow as Invoice Created, but creates a **Credit Memo** in QB.
-  </Accordion>
+With several billing entities, Lago looks for the account in this order: the billing entity's **Refunds** mapping, the billing entity's **Payments** mapping, then the same two mappings set for all billing entities. The fallback item never stands in for an account.
 
-  <Accordion title="Payment Status Updated" icon="money-check-dollar">
-    ```mermaid
-    graph LR
-      A[Extract Payment Info] --> B[Lookup Invoice in QB] --> C[Check Status]
-      C -->|Succeeded| D[Create Payment]
-      C -->|Other| E[Log status only]
-    ```
+### Mapping default objects
+The **Default** list also holds one mapping for each of these objects. Each falls back to the fallback item when it is not mapped.
 
-    Only `succeeded` creates a QB Payment. Other statuses are logged and skipped.
-  </Accordion>
+| Lago object | What it controls in QuickBooks |
+| --- | --- |
+| Coupons | The item of the "Coupons" discount line on invoices and credit notes |
+| Credit notes | The item of the "Credit notes" line, when a credit note credit is not applied from a credit memo |
+| Subscription fees | The item of every subscription fee line |
+| Plan's minimum commitments | The item of every minimum commitment line |
+| Prepaid credits | The item of wallet top-up lines and of the "Prepaid credit" line |
 
-  <Accordion title="Invoice Voided" icon="ban">
-    ```mermaid
-    graph LR
-      A[Extract Invoice Info] --> B[Lookup Invoice in QB] --> C[Void Invoice in QB]
-    ```
-  </Accordion>
-</AccordionGroup>
+### Mapping billable metrics and add-ons
+Billable metrics and add-ons map one-to-one to QuickBooks items. Lago uses the mapped item whenever a usage-based charge or an add-on appears on an invoice or credit note.
 
-### Error handling
+A fixed charge uses the mapping of its add-on.
 
-<CardGroup cols={2}>
-  <Card title="Retries" icon="rotate-right">
-    All QB API calls retry up to 5 times with exponential backoff.
-  </Card>
-  <Card title="Rate limiting" icon="gauge">
-    1-second wait between API calls to stay within QB limits.
-  </Card>
-  <Card title="Duplicate prevention" icon="copy">
-    Lookups before creation prevent duplicate records.
-  </Card>
-  <Card title="Missing customers" icon="user-plus">
-    Auto-created when processing invoices or credit notes.
-  </Card>
-</CardGroup>
+<Info>
+This mapping follows a one-to-one structure: each billable metric or add-on maps to one QuickBooks item.
+</Info>
 
-<Tip>
-**Monitoring.** In n8n, go to **Executions** to view all workflow runs. Click any execution to see detailed logs per node.
-</Tip>
+## How taxes reach QuickBooks
+Lago computes taxes. QuickBooks books them as Lago computed them, without recomputing.
 
-## Scaling
+- Each invoice and credit note is sent with its **total tax amount** from Lago, on the mapped 0% tax code.
+- Because the code has a 0% rate, QuickBooks adds nothing on top. The QuickBooks document shows a 0% rate with Lago's tax total.
+- The per-rate breakdown (for example VAT plus a state tax) stays on the Lago invoice. QuickBooks receives one tax total per document.
+- Fee lines, usage already billed and coupons are sent as taxable lines. Prepaid credit and credit note lines are sent as non-taxable, because Lago applies them after tax.
 
-| Limit | Value |
-|-------|-------|
-| Requests per minute | 500 |
-| Concurrent requests | 10 |
-| Per-second limit | 10 |
+## Customers synchronization
+When creating or updating a Lago customer, you can link it to a QuickBooks customer.
 
-For n8n self-hosted, set the concurrency limit:
+The first option is to **create a new customer in QuickBooks**. Follow these steps:
+1. Create or update a Lago customer;
+2. Select the targeted QuickBooks connection;
+3. Check the box labeled 'Create automatically this customer in QuickBooks'; and
+4. Save the customer.
 
-```bash
-N8N_CONCURRENCY_PRODUCTION_LIMIT=10
-```
+Once the customer is created in QuickBooks, the Lago customer view shows a direct link to it.
 
-n8n Cloud manages concurrency automatically. Incoming webhooks are queued in memory (FIFO) and processed within the concurrency limit.
+<Info>
+QuickBooks refuses a display name already used by another customer, vendor or employee. When the name is taken, Lago creates the customer with the Lago external ID appended to the name, for example `Acme (acme_1)`.
+</Info>
 
-| Scenario | Throughput | Time for 10k invoices |
-|----------|------------|----------------------|
-| Default (10 concurrent) | ~100/min | ~100 minutes |
-| Optimized (parallel) | ~300/min | ~33 minutes |
+The second option is to **link an existing QuickBooks customer**. Follow these steps:
+1. Create or update a Lago customer;
+2. Select the targeted QuickBooks connection;
+3. Leave 'Create automatically this customer in QuickBooks' unchecked;
+4. Pick the QuickBooks customer from the list, or type its ID when the customer list is too large to load; and
+5. Save the customer.
 
-For **10,000+ invoices per day**, consider separating workflows, using Redis-backed queues, or reaching out at support@getlago.com.
+**Here is the list of fields synced to QuickBooks:**
+| Lago | QuickBooks |
+| --- | --- |
+| customer.name (or firstname and lastname, or external_id) | DisplayName |
+| customer.legal_name (or name, for a company) | CompanyName |
+| customer.firstname | GivenName |
+| customer.lastname | FamilyName |
+| customer.email (first address) | PrimaryEmailAddr |
+| customer.phone (first number) | PrimaryPhone |
+| customer billing address | BillAddr |
+| customer.shipping_address | ShipAddr |
 
-## Testing
+When Lago updates a QuickBooks customer, the update is sparse: a field you clear in Lago keeps its value in QuickBooks.
 
-Always test in QuickBooks Sandbox (`QB_ENVIRONMENT: 'sandbox'`) before going to production.
+<Warning>
+QuickBooks creates the customer in your company's home currency. Lago sends each document in the currency of the Lago invoice, so the QuickBooks customer must use that same currency. See [currencies](#currencies).
+</Warning>
 
-### Checklist
+## Invoices synchronization
+If a Lago customer is linked to a QuickBooks customer, Lago syncs every finalized invoice to a QuickBooks invoice in real time: subscription, progressive billing, wallet top-up and one-off invoices. Self-billed invoices are not synced.
 
-- [ ] **Customer sync**: Create/update customer in Lago → verify in QB
-- [ ] **Invoice creation**: Create invoice in Lago → verify items and tax in QB
-- [ ] **Credit note**: Create credit note → verify credit memo in QB
-- [ ] **Payment**: Mark invoice as paid → verify payment in QB
-- [ ] **Duplicate prevention**: Send same invoice twice → only one in QB
-- [ ] **Tax calculation**: Tax amount in QB matches Lago exactly
-- [ ] **Item mapping**: Correct QB items are used
+Note the following:
+- Each fee becomes a line item, including zero-amount fees;
+- When the fee amount divides evenly into its units, the line shows the units as `Qty` and the amount per unit as `UnitPrice`. Otherwise the line shows a quantity of 1 at the fee amount, and the description ends with the units and the precise unit price, for example `(1500 units at 0.0123 each)`;
+- Usage already billed (progressive billing), coupons and prepaid credits are each sent as a separate negative line: "Usage already billed", "Coupons" and "Prepaid credit";
+- Credit note credits are applied from their QuickBooks credit memo, see [credit notes](#credit-notes-synchronization);
+- The total tax is sent on the mapped tax code, see [how taxes reach QuickBooks](#how-taxes-reach-quickbooks); and
+- The Lago invoice number becomes the QuickBooks invoice number.
 
-### Troubleshooting
+Once the invoice is created in QuickBooks, the Lago invoice view shows a direct link to it.
 
-<AccordionGroup>
-  <Accordion title="Webhook not received in n8n" icon="circle-exclamation">
-    - Check the webhook URL in Lago settings
-    - Verify the workflow is **Active** in n8n
-    - Check n8n firewall/network settings
-  </Accordion>
-  <Accordion title="HMAC validation fails" icon="circle-exclamation">
-    - Verify `LAGO_WEBHOOK_SECRET` matches Lago exactly
-    - Check for extra spaces when copying the secret
-  </Accordion>
-  <Accordion title="QuickBooks authentication fails" icon="circle-exclamation">
-    - Re-authorize the OAuth2 credential in n8n
-    - Verify Client ID and Secret are correct
-  </Accordion>
-  <Accordion title="Tax amounts don't match" icon="circle-exclamation">
-    - Check `QB_TAX_CODE_ID` is set and points to a taxable code (not "NON")
-    - Verify `minorversion=70` is in the API URL (included by default)
-  </Accordion>
-</AccordionGroup>
+**Here is the list of fields synced to QuickBooks:**
+| Lago | QuickBooks |
+| --- | --- |
+| invoice.number | DocNumber |
+| invoice.currency | CurrencyRef |
+| invoice.issuing_date | TxnDate |
+| invoice.payment_due_date | DueDate |
+| invoice.id | PrivateNote (`Lago Invoice: <id>`) |
+| invoice.fee.units | Qty |
+| invoice.fee.amount_cents | Amount |
+| invoice.taxes_amount_cents | TxnTaxDetail.TotalTax |
 
-## Production checklist
+<Info>
+QuickBooks caps document numbers at 21 characters. Lago refuses to sync an invoice whose number is longer, with the error `document_number_too_long`.
+</Info>
 
-Before going live:
+## Credit notes synchronization
+If a Lago customer is linked to a QuickBooks customer, Lago syncs each finalized credit note in real time. A credit note can split its amount between credit, refund and offset. Each part becomes the QuickBooks transaction that matches it:
 
-- [ ] `QB_ENVIRONMENT` set to `production`
-- [ ] `BYPASS_SIGNATURE` set to `false`
-- [ ] `QB_REALM_ID` matches your production company
-- [ ] Item mappings configured and tested
-- [ ] `QB_TAX_CODE_ID` configured (if using tax)
-- [ ] QuickBooks OAuth2 credential authorized for production
-- [ ] Lago webhook endpoint configured with HMAC enabled
-- [ ] n8n workflow set to **Active**
-- [ ] Error notifications configured (email/Slack)
+| Lago | QuickBooks |
+| --- | --- |
+| Credit (amount left for later invoices) | Credit memo |
+| Refund (money paid back to the customer) | Refund receipt, paid from the [refund account](#mapping-payment-and-refund-accounts) |
+| Offset (amount taken off the original invoice) | The same credit memo, applied to the original invoice with a zero-amount payment |
+| Credit used on a later invoice | The credit memo, applied to that invoice with a zero-amount payment |
 
-## Support and resources
+Note the following:
+- Each refunded fee is a line on the credit memo with a quantity of 1;
+- Coupon adjustments are sent as a negative "Coupons" line;
+- When a credit note has both a refund and a credit or offset, the refund receipt gets the refund's share of each line and of the tax, and the credit memo gets the rest. The two add up to the credit note;
+- An offset needs the original invoice in QuickBooks. Lago waits for the invoice to sync before applying it; and
+- An invoice that uses a credit note credit waits for that credit note's credit memo before it syncs. If the credit memo never comes (credit note sync is off, or the credit note was created before the customer was linked), the credit is sent as a "Credit notes" line on the invoice instead.
 
-<CardGroup cols={2}>
-  <Card title="GitHub repository" icon="github" href="https://github.com/getlago/lago-quickbooks-integration">
-    Source code, issues, and contributions.
-  </Card>
-  <Card title="Lago community" icon="slack" href="https://getlago.com/slack">
-    Join the Slack community or email success@getlago.com.
-  </Card>
-  <Card title="n8n documentation" icon="book" href="https://docs.n8n.io/">
-    Official n8n docs for workflow and hosting setup.
-  </Card>
-  <Card title="QuickBooks API" icon="book" href="https://developer.intuit.com/app/developer/qbo/docs/api/accounting/most-commonly-used/invoice">
-    QuickBooks Online API reference.
-  </Card>
-</CardGroup>
+<Info>
+**Line rounding.** Lago rounds a credit note's subtotal once, from precise amounts. To make the QuickBooks lines add up exactly to that total, Lago rounds each line from its precise amount and gives the remaining cents to the lines closest to the next cent. A line can differ by 1 cent from the same line on the Lago PDF. The document total never differs.
+</Info>
+
+**Here is the list of fields synced to QuickBooks:**
+| Lago | QuickBooks |
+| --- | --- |
+| credit_note.number | DocNumber |
+| credit_note.currency | CurrencyRef |
+| credit_note.issuing_date | TxnDate |
+| credit_note.id | PrivateNote (`Lago Credit Note: <id>`) |
+| credit_note.item.precise_amount_cents | Amount (rounded as above) |
+| credit_note.taxes_amount_cents | TxnTaxDetail.TotalTax |
+
+<Note>
+**Credit note numbers.** QuickBooks caps document numbers at 21 characters. A Lago credit note number is its invoice number followed by `-CN001`, so it is often longer. When it fits, Lago sends it as the QuickBooks number. When it doesn't, Lago sends no number: QuickBooks numbers the credit memo or refund receipt itself, or leaves the number empty if **Custom transaction numbers** is on (**Settings > Sales > Sales form content**). Either way, every credit memo and refund receipt carries `Credit note <number>` in its customer memo, so you can reconcile it with Lago.
+</Note>
+
+## Payments synchronization
+If a Lago invoice is synced to QuickBooks, Lago syncs its succeeded payments in real time, manual payments and payment provider payments alike. Each payment becomes a QuickBooks payment applied to the invoice, so QuickBooks shows it as paid.
+
+**Payment requests.** A payment request pays several invoices with one payment. Lago books it as one QuickBooks payment with one line per invoice, once every invoice of the request is in QuickBooks. Each invoice gets what it still owed. An invoice already fully paid gets no line.
+- **Overpaid**: the amount above what the invoices owed stays on the customer in QuickBooks as unapplied credit.
+- **Underpaid**: Lago can't tell how the customer meant to split it, so it refuses the payment with the error `payment_split_mismatch`. Record it in QuickBooks by hand.
+
+**Here is the list of fields synced to QuickBooks:**
+| Lago | QuickBooks |
+| --- | --- |
+| payment.amount_cents | TotalAmt |
+| payment date (in the customer's timezone; the date you entered for a manual payment) | TxnDate |
+| payment.id | PrivateNote (`Lago Payment: <id>`) |
+| invoice paid | Line.LinkedTxn |
+| payment account mapping | DepositToAccountRef |
+
+<Info>
+Payments have no manual resync. A payment that succeeds before its invoice is in QuickBooks waits: when the invoice syncs, Lago queues every unsynced succeeded payment of that invoice.
+</Info>
+
+## Voided invoices
+When you void a Lago invoice that is already in QuickBooks, Lago voids the QuickBooks invoice too, as long as invoice sync is on. QuickBooks sets every amount to 0 and keeps the invoice and its number.
+
+- **Paid invoices** are voided too. QuickBooks turns their payment into unapplied credit on the customer.
+- **Voids that generate a credit note** don't void the QuickBooks invoice. The credit notes sync as credit memos instead, and the QuickBooks invoice stays open.
+- **Credit notes applied before the void**: QuickBooks gives their credit memos the credit back, while Lago keeps those credit notes consumed. Check that credit on the customer in QuickBooks, especially if **Automatically apply credits** is on.
+- **Void and regenerate**: the regenerated invoice syncs as a new QuickBooks invoice.
+
+If QuickBooks refuses the void, Lago sends the error webhook and doesn't retry. Server errors and timeouts are retried a few times, then Lago sends the error webhook with the code `void_failed`. In both cases, void the invoice in QuickBooks by hand.
+
+## Reconciliation
+Lago marks every document it creates in QuickBooks with a private note (the **Memo** field). Search QuickBooks for these notes to find the Lago object behind a transaction. Lago also uses them to avoid creating the same document twice when it retries a sync.
+
+| QuickBooks transaction | Private note |
+| --- | --- |
+| Invoice | `Lago Invoice: <invoice id>` |
+| Credit memo | `Lago Credit Note: <credit note id>` |
+| Refund receipt | `Lago Credit Note Refund: <credit note id>` |
+| Payment | `Lago Payment: <payment id>` |
+| Zero-amount payment applying an offset | `Lago Credit Note Offset: <credit note id>` |
+| Zero-amount payment applying a credit used on a later invoice | `Lago Credit Applied: <credit id>` |
+
+## Before you go live
+
+### Turn off "Automatically apply credits"
+QuickBooks' **Automatically apply credits** setting is on by default. When on, QuickBooks spends every open credit of a customer, overpayments and credit memos alike, on the next invoice created through the API. QuickBooks would then apply credits Lago didn't apply, and its balances would no longer match Lago.
+
+Lago checks this setting before syncing an invoice, a credit note or a payment, and sends nothing while it is on. It sends an [`integration.provider_error`](/api-reference/webhooks/messages#param-integration-provider-error) webhook with the code `quickbooks_auto_apply_credit_on`.
+
+To turn it off, go to **Settings > Account and settings > Advanced > Automation** in QuickBooks, and turn off **Automatically apply credits**. Then resync the invoices that failed. Credit notes and payments retry on their own for a few hours.
+
+### Currencies
+- A customer Lago creates in QuickBooks gets your company's home currency. To bill a customer in another currency, create the customer in QuickBooks with that currency, then link it to the Lago customer by ID.
+- Lago syncs amounts in currencies with up to 2 decimals. Other currencies are refused with the error `unsupported_currency`.
+
+### What does not sync
+- Changes to an invoice or a credit note after it was synced.
+- Invoices, credit notes and payments of customers that are not linked to QuickBooks.
+- Self-billed invoices.
+- Anything created in QuickBooks: the sync goes from Lago to QuickBooks only.
+
+## Errors and retries
+Whenever a sync fails, Lago notifies you through a [webhook message](/api-reference/webhooks/messages#param-customer-accounting-provider-error) called `customer.accounting_provider_error`, with the error code and message. Errors on the whole connection, like "Automatically apply credits" being on, come through [`integration.provider_error`](/api-reference/webhooks/messages#param-integration-provider-error).
+
+**Retried automatically:**
+- Network errors, QuickBooks server errors and rate limits;
+- A credit note waiting for its original invoice to sync;
+- A payment waiting for its invoice: Lago sends it once the invoice syncs;
+- An invoice waiting for the credit memos of the credit notes it uses. If they are still missing after the retries, Lago sends the error `credit_note_missing`; and
+- Credit notes and payments while "Automatically apply credits" is on.
+
+**Not retried, fix the cause then resync:**
+- A document QuickBooks refuses (`Validation error`, with QuickBooks' message);
+- A missing mapping (`invalid_mapping`, or `refund_account_missing` for a refund) or a tax code that is not 0% (`tax_rate_must_be_zero`, `tax_code_not_found`);
+- An invoice number that is too long (`document_number_too_long`), or a document number already used by another QuickBooks document (`number_conflict`);
+- An unsupported currency (`unsupported_currency`);
+- An underpaid payment request (`payment_split_mismatch`); and
+- Invoices while "Automatically apply credits" is on.
+
+To resync an invoice, open it in Lago and choose **Sync invoice to QuickBooks** from the actions menu. Credit notes have the same action on the credit note page. A resync only sends what is missing: Lago finds the documents it already created by their private note.

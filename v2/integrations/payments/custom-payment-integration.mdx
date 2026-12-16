@@ -1,0 +1,240 @@
+---
+title: "Custom payment integration"
+sidebarTitle: "Custom payment integration"
+description: "Integrate Lago with a payment provider that Lago does not support natively. Build your own integration by following the steps below."
+keywords: ["Lago", "custom payment integration", "payment provider", "PSP"]
+---
+
+## Overview
+This guide shows how to integrate a payment service provider (PSP) that Lago does not support natively.
+
+It is modeled on the MoneyHash integration, and in most cases, you should duplicate and adapt the [MoneyHash](https://github.com/getlago/lago-api/pulls?q=moneyhash) work from the following references:
+- [MoneyHash Backend PRs](https://github.com/getlago/lago-api/pull/3418)
+- [MoneyHash Frontend PRs](https://github.com/getlago/lago-front/pulls?q=moneyhash)
+
+<Info>
+    Among all our native integrations, the Stripe one represents the gold standard and should always serve as the reference implementation.
+</Info>
+
+## Backend integration (API)
+
+### API version
+If your PSP integration supports multiple versions, ensure you specify the version. For example, we set it for Stripe in this [Pull Request #3300](https://github.com/getlago/lago-api/pull/3300).
+
+### SDK
+Don't hesitate to import any required gem if necessary.
+
+### Services
+Our codebase relies a lot on services. Some general rules:
+
+- Extend `BaseService`
+- Always return a result (never nil)
+- A service should have one single method named `call`
+
+Although the Stripe examples use services with multiple methods, we now recommend creating separate services each with a single call method; **if you prefer a single class with multiple public methods, you may ignore this guidance.**
+
+```
+Example:
+
+# Instead of
+PaymentProviderCustomers::StripeService#create
+PaymentProviderCustomers::StripeService#update
+PaymentProviderCustomers::StripeService#generate_checkout_url
+
+# We recommend
+PaymentProviders::Stripe::Customers::CreateService#call
+PaymentProviders::Stripe::Payments::CreateService#call
+PaymentProviders::Stripe::Payments::CancelService#call
+```
+
+### Payment provider class
+All payment providers inherit from `PaymentProviders::BaseProvider` through single table inheritance. For instance, to support Checkout.com, register a new `CheckoutComProvider` in `app/models/payment_providers/checkout_com_provider.rb`.
+
+A few notes about providers:
+- Store custom provider details with `settings_accessors` instead of adding database columns;
+- Use `secrets_accessors` to securely store sensitive data (e.g., API keys);
+- Map the new PSP's payment status values to Lago's three statuses: `processing`, `succeeded` and `failed`; and
+- Expose the webhook callback URL from the provider, as `MoneyhashProvider#webhook_end_point` does.
+
+```ruby
+module PaymentProviders
+  class CheckoutComProvider < BaseProvider
+    # Lago payment_status -> Checkout.com statuses mapping
+    PROCESSING_STATUSES = %w[].freeze
+    SUCCESS_STATUSES = %w[].freeze
+    FAILED_STATUSES = %w[].freeze
+
+    secrets_accessors :api_key, :signature_key
+    settings_accessors :processing_channel_id
+
+    validates :api_key, presence: true
+
+    def webhook_end_point
+      URI.join(
+        ENV["LAGO_API_URL"],
+        "webhooks/checkout_com/#{organization_id}?code=#{URI.encode_www_form_component(code)}"
+      )
+    end
+
+    def payment_type
+      "checkout_com"
+    end
+  end
+end
+```
+
+Ensure the new payment provider is included in every provider switch/case statement. Most of them are factories that map a provider type to a service class:
+```ruby
+case provider
+when "moneyhash"
+  PaymentProviders::Moneyhash::Customers::CreateService
+when "checkout_com"
+  PaymentProviders::CheckoutCom::Customers::CreateService
+end
+```
+
+### Webhooks
+Ideally, configure the new payment provider to send webhooks any time a payment or customer is updated. The Stripe integration is the most mature and should serve as the reference implementation. The callback URL must include both the `organization_id` and the provider `code`. See `PaymentProviders::Stripe::RegisterWebhookService` for how Lago registers this URL with the PSP.
+
+To process webhook messages:
+
+- Register the route in `config/routes.rb`;
+- Add an action to `app/controllers/webhooks_controller.rb` that calls `InboundWebhooks::CreateService` with the PSP as `webhook_source`;
+- Map the PSP to its validation and handling services in `InboundWebhooks::ValidatePayloadService` and `InboundWebhooks::ProcessService`. Lago stores each message as an `InboundWebhook` before processing it; and
+- Ideally, one service maps to one webhook type.
+
+The Stripe integration has been partially refactored but still preserves backward compatibility with `HandleEvent` job arguments, so your services can be simpler.
+
+### Payment methods
+Lago stores the customer's payment methods as `PaymentMethod` records. The v2 API exposes them through [payment methods](/v2/guide/payments/payment-methods). When the PSP confirms a payment method, record it with `PaymentMethods::FindOrCreateFromProviderService` and keep its details current with `PaymentMethods::UpdateDetailsService`. Remove it with `PaymentMethods::DestroyService`.
+
+`V2::PaymentMethodSerializer` only returns the `type`, `brand`, `last4`, `expiration_month` and `expiration_year` keys of the stored details. Store card details under these keys, as `PaymentMethods::CardDetails` does, or the v2 API returns empty details.
+
+### Backend integration checklist
+
+Here is a list of files and classes you may need to create or update, each accompanied by a brief description. In our case, we take the example of a new integration with Checkout.com, but you can adapt the following list to your PSP.
+
+#### 1. Models and API responses
+| File | Purpose |
+| --- | --- |
+| `app/models/payment_provider_customers/checkout_com_customer.rb` | Define the Checkout.com customer model (inherits from `BaseCustomer`). |
+| `app/models/payment_providers/checkout_com_provider.rb` | Define the Checkout.com provider model (inherits from `BaseProvider`). |
+| `app/models/customer.rb` | Add the value to `PAYMENT_PROVIDERS`, a `has_one :checkout_com_customer` relation, and a branch in `Customer#provider_customer`. |
+| `app/controllers/api/v2/customers_controller.rb` | Add `checkout_com_customer` to `PRELOADS`. |
+| `app/serializers/v2/customer_serializer.rb` | No change needed. It reads `provider_customer_id` and `provider_payment_methods` through `Customer#provider_customer`. |
+| `app/serializers/v1/customer_serializer.rb` | Add `checkout_com_customer` to `PRELOADS` and map the customer settings in `billing_configuration`, for the v1 API. |
+| `app/services/customers/upsert_from_api_service.rb` | Decide how a PSP refusal during a synchronous customer sync (`sync: true`) is returned to the API caller. |
+
+#### 2. GraphQL types and mutations
+| File | Purpose |
+| --- | --- |
+| `app/graphql/types/payment_providers/checkout_com_input.rb` | Define the GraphQL input type for Checkout.com settings. |
+| `app/graphql/types/payment_providers/checkout_com.rb` | Define the GraphQL object type for the Checkout.com provider. |
+| `app/graphql/mutations/payment_providers/checkout_com/base.rb` | Abstract base mutation class for Checkout.com (inherit common logic). |
+| `app/graphql/mutations/payment_providers/checkout_com/create.rb` | Mutation to create a Checkout.com provider instance. |
+| `app/graphql/mutations/payment_providers/checkout_com/update.rb` | Mutation to update a Checkout.com provider instance. |
+| `app/graphql/resolvers/payment_providers_resolver.rb` | Map the `checkout_com` type to the provider class. |
+| `app/graphql/types/customers/object.rb` | Add the branch that returns the Checkout.com provider customer. |
+| `app/graphql/types/mutation_type.rb` | Register the create and update mutations. |
+| `app/graphql/types/payment_providers/object.rb` | Add the type to `possible_types` and `resolve_type`. |
+
+#### 3. Provider handling
+| File | Purpose |
+| --- | --- |
+| `app/services/payment_providers/checkout_com_service.rb` | Create or update the provider connection. |
+| `app/services/payment_providers/checkout_com/base_service.rb` | Shared methods for Checkout.com services. |
+
+#### 4. Customer handling
+| File | Purpose |
+| --- | --- |
+| `app/services/payment_provider_customers/checkout_com_service.rb` | Handle customer logic (create, update, checkout URL, payment methods). |
+| `app/jobs/payment_provider_customers/checkout_com_create_job.rb` | Background job to create the customer in Checkout.com. |
+| `app/jobs/payment_provider_customers/checkout_com_checkout_url_job.rb` | Background job to generate the hosted checkout URL that collects a payment method. |
+| `app/services/payment_providers/checkout_com/customers/create_service.rb` | Create the provider customer and trigger the checkout URL. |
+| `app/services/payment_providers/create_customer_factory.rb` | Add the service mapping. |
+| `app/services/payment_provider_customers/factory.rb` | Add the service mapping. |
+
+#### 5. Invoice payments
+`Invoices::Payments::CreateJob` and `Invoices::Payments::CreateService` are shared by every provider. They call the PSP through `PaymentProviders::CreatePaymentFactory`, so you do not need a provider-specific invoice job.
+
+| File | Purpose |
+| --- | --- |
+| `app/services/payment_providers/checkout_com/payments/create_service.rb` | Create the payment in Checkout.com. |
+| `app/services/payment_providers/create_payment_factory.rb` | Add the service mapping. |
+| `app/services/invoices/payments/checkout_com_service.rb` | Update the invoice payment status from webhooks and generate the payment URL. |
+| `app/services/invoices/payments/payment_providers/factory.rb` | Add the service mapping. [`POST /api/v2/invoices/{lago_id}/payment_url`](/v2/api-reference/invoices/payment-url) relies on it. |
+
+#### 6. Payment requests
+| File | Purpose |
+| --- | --- |
+| `app/jobs/payment_requests/payments/checkout_com_create_job.rb` | Collect the payment of a [payment request](/v2/guide/payments/payment-requests). |
+| `app/services/payment_requests/payments/checkout_com_service.rb` | Payment request logic and status updates. |
+| `app/services/payment_requests/payments/payment_providers/factory.rb` | Add the service mapping. |
+
+#### 7. Payment lifecycle
+| File | Purpose |
+| --- | --- |
+| `app/services/payment_providers/cancel_payment_service.rb` | Add a branch if the PSP can cancel a pending payment. Otherwise, Lago skips the PSP call. |
+| `app/services/payment_providers/update_payment_reference_service.rb` | Add a branch if the PSP lets you update the payment reference after the invoice is finalized. Otherwise, Lago skips the PSP call. |
+
+#### 8. Webhook handling
+| File | Purpose |
+| --- | --- |
+| `config/routes.rb` | Add the `POST /webhooks/checkout_com/:organization_id` route. |
+| `app/controllers/webhooks_controller.rb` | Add the `checkout_com` action. |
+| `app/services/payment_providers/checkout_com/validate_incoming_webhook_service.rb` | Validate webhook payloads and signatures. |
+| `app/services/payment_providers/checkout_com/handle_incoming_webhook_service.rb` | Handle the stored inbound webhook and enqueue its processing. |
+| `app/jobs/payment_providers/checkout_com/handle_event_job.rb` | Process webhook events asynchronously. |
+| `app/services/payment_providers/checkout_com/handle_event_service.rb` | Dispatch each event type to the customer, invoice or payment request service. |
+| `app/services/inbound_webhooks/validate_payload_service.rb` | Add the service mapping. |
+| `app/services/inbound_webhooks/process_service.rb` | Add the service mapping. |
+
+#### 9. Specs
+Find the related specs under `spec/`.
+
+
+## Frontend integration (UI)
+All frontend actions are located in the [lago-front](https://github.com/getlago/lago-front) repository.
+
+Please refer to an existing PSP implementation to make sure you use the latest code guidelines and structure, as code might evolve in the future.
+
+To ease the work on the Frontend side, make sure all types and enums are updated on the Backend first and run the `codegen` script to get the new graph.
+
+### New integration CRUD
+Any new integration needs to be listed on the page `src/pages/settings/Integrations.tsx`, with its routes declared in `src/core/router/SettingRoutes.tsx`.
+
+Then, new components need to be created for the PSP connection lists, details, edition and deletion.
+
+To start, have a look at these files in the app:
+```plaintext
+src/
+├── core/
+│   └── router/
+│       └── SettingRoutes.tsx
+├── pages/
+│   └── settings/
+│       ├── Integrations.tsx
+│       ├── [PSPName]IntegrationDetails.tsx
+│       └── [PSPName]Integrations.tsx
+├── components/
+│   └── settings/
+│       └── integrations/
+│           ├── Add[PSPName]Dialog.tsx
+│           └── Delete[PSPName]IntegrationDialog.tsx
+└── public/
+    └── images/
+        └── [PSPName].svg
+```
+
+Please make sure the SVG is as clean as possible and uses `viewBox` rather than width and height (`viewBox="0 0 40 40"`, refer to other images). You can use https://svgomg.net/ to help. Register the logo in `src/components/avatarMappings.tsx`.
+
+### Customer link
+You also need to update the customer flow to allow connection to your new PSP.
+
+This happens in the `src/components/customerConnections/` components, mainly `ProviderSelectionSection.tsx` and `ConnectionDrawerProviderContent.tsx`. They need to handle the selection of this new PSP option.
+
+### Global UI updates
+Update the following places responsible for displaying PSP information:
+- `src/components/PaymentProviderChip.tsx` (displays the PSP chip in multiple places)
+- `src/components/invoices/PaymentsList.tsx` (lists the invoice payments)
+- `src/pages/PaymentDetails.tsx` (if you wish to have clickable payment url links)

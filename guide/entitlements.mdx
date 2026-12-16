@@ -262,6 +262,76 @@ curl --request GET \
   --header 'Authorization: Bearer __YOUR_API_KEY__'
 ```
 
+Each privilege carries three values: `plan_value` comes from the plan,
+`override_value` is set on this subscription only, and `value` is the one that
+applies (the override when there is one, the plan value otherwise). The
+`overrides` object repeats the privileges this subscription overrides.
+
+```json Response
+{
+  "entitlements": [
+    {
+      "code": "seats",
+      "name": "Number of seats",
+      "description": "Number of users that can be added to the account",
+      "privileges": [
+        {
+          "code": "max",
+          "name": "Maximum seats",
+          "value_type": "integer",
+          "config": {},
+          "value": 30,
+          "plan_value": 20,
+          "override_value": 30
+        },
+        {
+          "code": "min",
+          "name": "Minimum seats",
+          "value_type": "integer",
+          "config": {},
+          "value": 20,
+          "plan_value": 10,
+          "override_value": 20
+        },
+        {
+          "code": "allow_admin_user",
+          "name": "Allow admin user",
+          "value_type": "boolean",
+          "config": {},
+          "value": true,
+          "plan_value": false,
+          "override_value": true
+        }
+      ],
+      "overrides": {
+        "max": 30,
+        "min": 20,
+        "allow_admin_user": true
+      }
+    },
+    {
+      "code": "sso",
+      "name": "Single sign-on",
+      "description": null,
+      "privileges": [
+        {
+          "code": "provider",
+          "name": "Identity provider",
+          "value_type": "string",
+          "config": {},
+          "value": "okta",
+          "plan_value": "okta",
+          "override_value": "okta"
+        }
+      ],
+      "overrides": {
+        "provider": "okta"
+      }
+    }
+  ]
+}
+```
+
 ## Track entitlement changes
 
 Lago sends a [webhook message](/api-reference/webhooks/messages) for every

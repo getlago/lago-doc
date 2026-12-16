@@ -31,6 +31,21 @@ To set up the integration with Stripe through the user interface:
   this option ([learn more](#new-customer)).
 </Info>
 
+## Edit the connection
+
+You can change the name, code and API key of an existing connection without losing its customers or settings. In **Settings** > **Integrations** > **Stripe**, open the connection's menu and click **"Edit connection"**. The API key field shows the stored key masked: leave it as is to keep it, or replace it with a new key.
+
+When you save a new API key, Lago checks which Stripe account it belongs to:
+
+- **Same Stripe account** (for example, a rolled key): Lago keeps the existing webhook endpoint and its signing secret. No new endpoint is created.
+- **Another Stripe account**: Lago registers a new webhook endpoint on that account. The endpoint on the previous account stays there, because Lago no longer holds a key for it: delete it in the previous Stripe dashboard (**Developers** > **Webhooks**).
+
+<Warning>
+  Switching to another Stripe account does not move your customers. Customers and payment methods already linked to the connection still point to the previous account, so payments and refunds on them fail until the customers are set up on the new account.
+</Warning>
+
+If the new key is refused by Stripe, or is a restricted key without access to webhook endpoints, Lago sends a `payment_provider.error` [webhook](/api-reference/webhooks/messages) with the Stripe error.
+
 ## Redirect URL after checkout
 After you connect Stripe, set a success URL where your end customer lands after completing the checkout.
 If you do not define one, your end customer is redirected to Stripe's website.
