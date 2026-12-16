@@ -89,14 +89,23 @@ This mapping follows a one-to-one structure, meaning each billable metric or add
   <img src="/integrations/images/xero-mapping-custom-objects.png" alt="Mapping a Lago billable metric to a Xero item." />
 </Frame>
 
-### Mapping a tax type (optional)
-You can map a Xero tax type, such as `OUTPUT2`, as a default mapping or for a specific billing entity. A billing entity mapping wins over the default one.
+### Mapping taxes (optional)
+You can map each Lago tax to a Xero tax type, such as `OUTPUT2`. Lago then sends it as `TaxType` to Xero, together with the tax amount it calculated. Xero keeps the tax amounts from Lago, and the tax type decides how each line appears in Xero's tax reports.
 
-When a tax type is mapped, Lago sends it as `TaxType` on every line of the invoices and credit notes it syncs to Xero, together with the tax amount Lago calculated for that line. This includes lines without tax, and the coupon, prepaid credit, usage already billed and credit note lines. Xero keeps the tax amounts from Lago, and the tax type decides how each line appears in Xero's tax reports.
+Follow these steps to map a tax:
+1. Open your Xero connection in Lago and go to **Item mappings**;
+2. Select **Taxes** in the **Items from** menu;
+3. Click the tax you want to map;
+4. Enter the Xero tax type as the default mapping, or for a specific billing entity. A billing entity mapping wins over the default one; and
+5. Click **Map item**.
 
-<Warning>
-Only one tax type can be mapped per billing entity, and it applies to every line. Map one only if all your invoice lines share the same tax treatment. If you bill several tax rates or exempt customers, leave the tax type empty: each line then uses the default tax rate of its Xero account code.
-</Warning>
+To remove a mapping, clear the field and save.
+
+Lago sends a tax type only when all the fees of the invoice or credit note have the same single tax, and this tax is mapped. Fees with an amount of 0 do not count. The tax type is then set on the fee, coupon and usage already billed lines. Prepaid credit and credit note lines on an invoice never have one, because they are deducted after tax.
+
+<Info>
+No tax type is sent when an invoice or credit note has several taxes, a fee without tax, a tax that is not mapped, or taxes calculated by a tax provider such as Anrok or Avalara. Each line then uses the default tax rate of its Xero account code, and still keeps the tax amount from Lago.
+</Info>
 
 ## Customers synchronization
 When creating or updating a Lago customer, you can choose to link it to a Xero customer.
@@ -143,7 +152,7 @@ Note the following:
 - Each fee issued by Lago is synced as a line item on a Xero invoice;
 - The Lago fee `units` are synced to Xero as `Quantity`;
 - The Lago fee `precise_unit_amount` is synced to Xero as `UnitAmount`;
-- Lago can send the total tax amount for a specific line item, and the mapped tax type when one is set;
+- Lago can send the total tax amount for a specific line item, and the Xero tax type [mapped to its tax](#mapping-taxes-optional);
 - Coupons, prepaid credits, usage already billed and credit notes are each synced as a separate negative line item, not as a discount on an existing line; and
 - Lago creates every Xero invoice with the status `AUTHORISED`.
 
