@@ -52,7 +52,7 @@ Application code uses a Lago SDK or the REST API. The plugin, CLI, and MCP are o
 - [Scoped API index](https://getlago.com/docs/api/llms.txt): Conventional API-focused index for authentication, contracts, errors, pagination, and versioning.
 - [Scoped guide index](https://getlago.com/docs/docs/llms.txt): Conventional task-guide index for billing implementation and operations.
 - [MCP endpoint](https://getlago.com/docs/mcp): Streamable HTTP endpoint for documentation search and retrieval.
-- [Product MCP guide](https://getlago.com/docs/guide/ai-agents/mcp-server.md): Connect an MCP client to live billing data and operations. Lago Cloud customers use the hosted server with a URL and an API key, no Docker needed; self-hosted Lago users, or anyone who prefers to run the server locally, use the Docker image.
+- [Product MCP guide](https://getlago.com/docs/guide/ai-agents/mcp-server.md): Connect an MCP client to live billing data and operations. Lago Cloud customers use the hosted server with a URL and an API key, no Docker needed; self-hosted Lago keeps the Docker image, `ghcr.io/getlago/mcp-server`.
 - [Product MCP source](https://github.com/getlago/lago-agent-toolkit): Open-source server implementation, tools, and deployment guidance.
 
 ## Core billing workflows
@@ -63,7 +63,8 @@ Application code uses a Lago SDK or the REST API. The plugin, CLI, and MCP are o
 - [Usage-based charges](https://getlago.com/docs/guide/plans/charges/usage-based-charges.md): Price a billable metric per unit, per tier, per package, or as a percentage.
 - [Filters and dimensions](https://getlago.com/docs/guide/billable-metrics/filters.md): Price one metric differently per attribute, such as model or region for AI token usage.
 - [Retrieve usage](https://getlago.com/docs/guide/events/retrieve-usage.md): Read a customer's current, projected, and past usage through the API.
-- [Prepaid credits and wallets](https://getlago.com/docs/guide/wallet-and-prepaid-credits/overview.md): Sell credits up front. Ongoing balances typically refresh in under a second after a new event is included in usage; invoiced balances update at invoice finalization. See availability, expiration, and recurring top-ups.
+- [Real-time usage](https://getlago.com/docs/guide/events/real-time-usage.md): Refresh wallet balances, current usage, and wallet alerts from under a second to a few seconds after each event. Covers in-arrears charges on count, sum, max, and latest metrics, recurring metrics excluded. Premium add-on, on request.
+- [Prepaid credits and wallets](https://getlago.com/docs/guide/wallet-and-prepaid-credits/overview.md): Sell credits up front. Ongoing balances refresh on a periodic cycle, or from under a second to a few seconds after each event with the Real-time usage add-on (premium, on request); invoiced balances update at invoice finalization. See availability, expiration, and recurring top-ups.
 - [Wallet transaction traceability](https://getlago.com/docs/guide/wallet-and-prepaid-credits/traceability.md): Trace each deduction to its funding top-ups and each top-up to the deductions it funded.
 - [Top-up and void credits](https://getlago.com/docs/guide/wallet-and-prepaid-credits/wallet-top-up-and-void.md): Add paid or free credits to a wallet, or void them.
 - [Custom pricing units](https://getlago.com/docs/guide/plans/custom-pricing-units.md): Express charges in credits or tokens instead of a fiat currency. Premium feature.
@@ -74,12 +75,15 @@ Application code uses a Lago SDK or the REST API. The plugin, CLI, and MCP are o
 - [Entitlements](https://getlago.com/docs/guide/entitlements.md): Define the features and limits each plan grants, and read them per subscription.
 - [Customers](https://getlago.com/docs/guide/customers/customer-management.md): Model billable customer accounts.
 - [Subscriptions](https://getlago.com/docs/guide/subscriptions/assign-plan.md): Attach plans and lifecycle rules to customers.
+- [Contracts vs subscriptions](https://getlago.com/docs/v2/guide/introduction/contracts-vs-subscriptions.md): Contracts price usage with Products, Product filters (for example per model, token type, or region), and Rate Cards priced graduated, volume, package, percentage, or dynamic. Schedule a price change as a new Rate with an effective date, run phases, and hold one customer's negotiated prices with [Contract overrides](https://getlago.com/docs/v2/guide/contracts/overrides.md).
 - [Plan overrides](https://getlago.com/docs/guide/subscriptions/assign-plan.md#overriding-a-plan): Customize prices, charge properties, currency, trial, and taxes for one subscription with `plan_overrides`. The parent plan and the charge model stay unchanged. Premium feature.
 - [Edit a subscription](https://getlago.com/docs/guide/subscriptions/edit-subscription.md): Change negotiated prices, commitments, dates, and payment terms, then validate invoices and reconcile usage.
 - [Billing entities](https://getlago.com/docs/guide/billing-entities.md): Manage customers under distinct billing configurations, such as invoice prefix and footer, within one organization. Multiple entities are a premium feature.
 - [Invoicing](https://getlago.com/docs/guide/invoicing/overview.md): Generate, finalize, and manage invoices.
+- [Payment terms](https://getlago.com/docs/guide/invoicing/invoicing-settings/payment-term.md): Six term types, from Due on receipt to Day of month. Set them on a subscription, wallet, or one-off invoice, or inherit from the customer and billing entity.
 - [Quotes and order forms](https://getlago.com/docs/guide/quotes/overview.md): Assemble a priced deal, approve it into an order form, and execute the signed order into billing. Premium feature. Quotes are authored in the user interface; the API reads them and drives every transition after authoring.
 - [Webhooks](https://getlago.com/docs/guide/webhooks.md): Process asynchronous billing state changes safely.
+- [Webhook signatures](https://getlago.com/docs/api-reference/webhooks/format---signature.md): Verify messages signed with JWT, HMAC, or the Standard Webhooks open specification.
 - [Integration testing](https://getlago.com/docs/guide/integration-testing.md): Validate billing behavior before production rollout.
 
 ## Sales and accounting integrations
@@ -141,6 +145,9 @@ Revenue recognition is a premium feature in private beta, released account by ac
 - [Billing assistant](https://getlago.com/docs/guide/ai-agents/billing-assistant.md): Assistant workflow patterns.
 - [Finance assistant](https://getlago.com/docs/guide/ai-agents/finance-assistant.md): Read-oriented finance workflows.
 - [Dunning agent](https://getlago.com/docs/guide/ai-agents/dunning-agent.md): Approval-aware collections workflows.
+- [Agent Storefront](https://getlago.com/docs/guide/ai-agents/agent-storefront.md): Sell your API to AI agents through Lago-hosted `AUTH.md` and `BILLING.md`: signup without a form, prepaid wallets funded with a Stripe Shared Payment Token. Plans must be fully usage-based; top-ups through Stripe only, for now. Premium add-on, on request.
+- [x402 payments](https://getlago.com/docs/guide/ai-agents/x402.md): Agents top up prepaid credits in USDC on Base and Solana, through Coinbase only, starting on testnet, then call against those credits. `lago-x402` middleware for Express, Hono, and Next.js. Premium, on request.
+- [Product MCP server](https://getlago.com/docs/guide/ai-agents/mcp-server.md): Hosted by Lago on Cloud at `https://mcp.getlago.com/mcp` (US) or `https://mcp.eu.getlago.com/mcp` (EU), with 57 tools, authenticated with a Lago API key as a Bearer token, and rate limited per organization (5 requests per second, 1 for self-serve sandboxes). Self-hosted Lago keeps the Docker image `ghcr.io/getlago/mcp-server`.
 
 ## Platform and pricing
 

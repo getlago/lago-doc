@@ -6,7 +6,7 @@ description: "Sell prepaid credits with Lago Cloud or self-hosted Lago. Track on
 
 Lago wallets let you collect payment up front, track the remaining credit balance as customers use your product, and apply credits to invoices. Use [Lago Cloud](/guide/lago-cloud) to run this workflow as a managed service, or choose a self-hosted deployment.
 
-For a customer-facing spend view, use the [ongoing balance](#real-time-wallet-balance). It typically refreshes in under a second after a new event is included in usage. Connect [credits consumption alerts](/guide/alerts/credits-consumption-alerts) and [recurring top-ups](/guide/wallet-and-prepaid-credits/wallet-top-up-and-void#setup-recurring-top-ups), and use [wallet traceability](/guide/wallet-and-prepaid-credits/traceability) to reconcile the credits applied to invoices.
+For a customer-facing spend view, use the [ongoing balance](#real-time-wallet-balance). It refreshes on a periodic cycle, or from under a second to a few seconds after each event with the [Real-time usage](/guide/events/real-time-usage) add-on. Connect [credits consumption alerts](/guide/alerts/credits-consumption-alerts) and [recurring top-ups](/guide/wallet-and-prepaid-credits/wallet-top-up-and-void#setup-recurring-top-ups), and use [wallet traceability](/guide/wallet-and-prepaid-credits/traceability) to reconcile the credits applied to invoices.
 
 ## Create wallets
 You can create up to 6 active wallets per customer, each with its own settings. A wallet can be scoped to specific fees or billable metrics, include usage limitations, and define its own recurring top-up rules.
@@ -103,9 +103,9 @@ Self-Hosted Premium.
 Lago provides two balances for different parts of the prepaid workflow:
 
 1. **Balance:** the invoiced balance, which reflects the prepaid credits left in the wallet. It updates each time an invoice is finalized for the customer.
-2. **Ongoing balance:** the balance that accounts for current usage, including taxes and draft invoices. It typically refreshes in **under a second after a new event is included in usage**, and also updates when an invoice is finalized.
+2. **Ongoing balance:** the balance that accounts for current usage, including taxes and draft invoices. It refreshes on a periodic cycle, and also updates when an invoice is finalized.
 
-The [event processing pipeline](https://getlago.com/platform/usage-metering/ingestion) waits for usage to include the triggering event before refreshing the wallet. The sub-second figure describes typical wallet refresh, not a guaranteed end-to-end ingestion or webhook delivery time.
+With the [Real-time usage](/guide/events/real-time-usage) add-on (premium, on request), the ongoing balance refreshes **from under a second to a few seconds after each event**. It covers in-arrears charges on count, sum, max and latest metrics, recurring metrics excluded; other charges keep the periodic refresh. This describes wallet refresh, not a guaranteed end-to-end ingestion or webhook delivery time.
 
 For example, a wallet with a \$100 invoiced balance and \$12 of current usage, taxes included, has an \$88 ongoing balance. With no further usage or adjustments, finalizing the \$12 invoice reduces the invoiced balance to \$88. The ongoing balance lets you show that spend before invoicing.
 
