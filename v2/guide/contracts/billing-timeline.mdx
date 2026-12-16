@@ -85,6 +85,22 @@ With a first phase of two free cycles, the `2027-09-01` Rate Card bills Septembe
 
 The amounts assume one unit, with no taxes or other adjustments.
 
+### Rate Cards on a Product filter
+
+A Rate Card on a [Product filter](/v2/guide/product-catalog/product-filters) prices the events of its filter from the moment you add it, even when its `start_date` is earlier. Events received before then stay on the Rate Card that was pricing them, which may already have billed them. Its fixed charges and its phases still count from its start.
+
+The Contract below prices a Sum metric at 1 USD per unit, in UTC, with a Rate Card on the `eu` filter (`region` is `eu`). On November 10 at noon, a Rate Card on the `eu_gold` filter (`region` is `eu` and `tier` is `gold`) is added, without a `start_date`, so it starts on November 10.
+
+| Event on November 10 | Rate Card that bills it |
+| --- | --- |
+| 09:00, 10 units, `eu` and `gold` | `eu`: the `eu_gold` Rate Card did not exist yet. |
+| 10:00, 5 units, `eu` and `silver` | `eu`: it does not match `eu_gold`. |
+| 13:00, 3 units, `eu` and `gold` | `eu_gold`: the more specific filter, priced since noon. |
+
+The `eu` Rate Card bills 15 units for November and the `eu_gold` Rate Card 3 units, whether each bills in advance or in arrears. With a `start_date` of `2027-10-01`, the `eu_gold` Rate Card's October cycle bills none of the `eu` and `gold` usage the `eu` Rate Card already billed.
+
+With Count, Sum, Max and Latest metrics, this split at the moment of the addition bills each event once. With other aggregations, the filter is chosen once for the whole cycle in progress: the broader Rate Card leaves out all of its `eu` and `gold` events, and the more specific one bills those from its start.
+
 <span id="how-phases-interact-with-rate-changes" />
 
 ## How Rate changes affect phases
