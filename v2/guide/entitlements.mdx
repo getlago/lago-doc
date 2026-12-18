@@ -200,7 +200,7 @@ feature gates and privileges through Features and Entitlements.
       ```
       </CodeGroup>
 
-      - [Grant a feature](/v2/api-reference/plan-entitlements/create) with `POST`. `values` lists one item per privilege; leave it out to grant the feature without any value. A feature already granted to the plan returns a `422` error with `value_already_exist` on `feature_code`.
+      - [Grant a feature](/v2/api-reference/plan-entitlements/create) with `POST`. `values` lists one item per privilege; leave it out to grant the feature without any value. A feature already granted to the plan returns a `422` error with `value_already_exist` on `feature_code`. An unknown feature or privilege code returns a `404` error.
       - [Set one value](/v2/api-reference/plan-entitlements/update-value) with `PUT` (or [`PATCH`](/v2/api-reference/plan-entitlements/partially-update-value)). The feature must already be granted. A plan value cannot be `null`.
       - [Delete one value](/v2/api-reference/plan-entitlements/delete-value). The entitlement stays with its other values.
       - [Remove a feature](/v2/api-reference/plan-entitlements/delete) and all its values. The response returns the removed entitlement with its `deleted_at`.
@@ -217,7 +217,8 @@ The plan and the other contracts keep their values.
 
 Only a `draft`, `pending` or `active` contract can change. Other statuses return
 a `422` error with `contract_not_editable`. When several contracts share the
-same `external_id`, send `contract_code` to pick one.
+same `external_id`, send `contract_code` to pick one. Without it, the call
+returns a `422` error with `value_is_mandatory` on `contract_code`.
 
 <CodeGroup>
 ```bash Pin a value
@@ -285,7 +286,9 @@ curl --request DELETE \
 
 ## Get entitlements for a contract
 
-This endpoint returns the current list of entitled features for a contract:
+This endpoint returns the current list of entitled features for a contract.
+The list is paginated: a page holds 20 entitlements by default. Send
+`meta.next_cursor` as `after` to get the next page.
 
 ```bash
 curl --request GET \
@@ -310,14 +313,18 @@ when it follows the plan.
         { "privilege_code": "allow_admin_user", "value": false, "plan_value": false, "source": "plan" }
       ]
     }
-  ]
+  ],
+  "meta": {
+    "next_cursor": null,
+    "prev_cursor": null
+  }
 }
 ```
 
 To read one feature, use [retrieve a contract entitlement](/v2/api-reference/contract-entitlements/retrieve).
 The [contract entitlement object](/v2/api-reference/contract-entitlements/object)
-lists every field. For a plan, see [list plan entitlements](/v2/api-reference/plan-entitlements/list)
-and [retrieve a plan entitlement](/v2/api-reference/plan-entitlements/retrieve).
+lists every field. For a plan, see [list plan entitlements](/v2/api-reference/plan-entitlements/list),
+which is paginated the same way, and [retrieve a plan entitlement](/v2/api-reference/plan-entitlements/retrieve).
 
 ## Track entitlement changes
 
@@ -327,8 +334,15 @@ Lago sends a webhook message for every entitlement change of a plan or a contrac
 - `plan_entitlement.updated`, when the privilege values of a plan entitlement change.
 - `plan_entitlement.deleted`, when a feature is removed from a plan.
 - `contract_entitlement.created`, `contract_entitlement.updated` and
-  `contract_entitlement.deleted`, for the same changes on a contract. Lago
-  sends them when entitlement events are enabled for the organization.
+  `contract_entitlement.deleted`, for the same changes on a contract.
+
+Lago sends these webhooks to the webhook endpoints of the organization.
+
+A change of a plan value does not send `contract_entitlement.updated` for the
+contracts of the plan. Deleting a feature or a privilege sends no
+`plan_entitlement.*` or `contract_entitlement.*` webhook: Lago sends
+`feature.deleted` or `feature.updated`, and `plan.updated` for each plan that
+grants the feature.
 
 ## One write per call
 
@@ -343,10 +357,15 @@ already succeeded, two answers mean the state is already reached:
 - `POST` returns `422` with `value_already_exist` on `feature_code`: the feature already applies.
 - `DELETE` returns `404`: the feature or value is already gone.
 
-A plan or a contract holds at most 200 entitlements, and a feature at most 50
-values. A value must match the type of its privilege; an integer privilege also
-accepts a string of digits, such as `"10"`. A value of the wrong type returns a
-`422` error with `value_is_invalid`.
+A plan or a contract holds at most 200 entitlements, and each entitlement at
+most 50 values. More entitlements return a `422` error with
+`too_many_entitlements`, and more values a `422` error with `too_many_values`.
+
+A value must match the type of its privilege; an integer privilege also accepts
+a string of digits, such as `"10"`. A value of the wrong type returns a `422`
+error with `value_is_invalid`. A value outside the options of a `select`
+privilege returns a `422` error with `value_not_in_select_options`, with the
+allowed options in `meta.allowed_values`.
 
 ## Differences with API v1
 
