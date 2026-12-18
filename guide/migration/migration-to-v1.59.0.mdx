@@ -1,0 +1,92 @@
+---
+title: "Migration to v1.59.0"
+description: "Lago v1.59.0 fixes the daily usage of the last day of a period and adds a task to repair stored rows. It also sends entitlement webhooks to every endpoint, taxes invoices after metric-limited coupons, and removes two events processor settings."
+---
+
+Dear Lago Community, 👋
+
+We're writing to inform you about the changes in Lago v1.59.0 that can need an action from self-hosted users:
+
+- **The daily usage of the last day of a period is fixed.** Rows stored before v1.59.0 can count some units twice. A new task repairs them.
+- **Entitlement webhooks are always sent.** Webhook endpoints that listen to every event type start to receive the `plan_entitlement.*` and `contract_entitlement.*` events.
+- **Invoices with a coupon limited to billable metrics are taxed after the coupon.** Their taxes and totals can be lower than before.
+- **The events processor no longer reads `LAGO_USE_MEMORY_CACHE` and `LAGO_DEBEZIUM_TOPIC_PREFIX`.** You can remove them from your configuration.
+
+The database migrations run when the API starts, as usual. The new indexes are built concurrently, so they do not lock the tables.
+
+# What are the changes?
+
+## Daily usage of the last day of a period
+
+Take a recurring charge paid in advance. The daily usage row of the last day of its period counted the units added during the period, plus all the units billed on the renewal invoice. From v1.59.0, this row holds the usage of the closed period, as the other days do. Invoices are not affected.
+
+Rows stored before v1.59.0 are not corrected when you upgrade. The `migrations:double_counted_renewal_daily_usages` task repairs them, one organization at a time. It computes the usage again from the events and updates each row in place, so the data exports replace it. A row whose plan changed since, or that has a minimum spend, is skipped and listed.
+
+## Entitlement webhooks
+
+The `plan_entitlement.*` and `contract_entitlement.*` events were only sent behind a rollout flag. From v1.59.0, every write to the entitlements of a catalog plan or a contract sends them, through API v2 and GraphQL. A webhook endpoint that listens to every event type receives them. Plans that are not catalog plans keep sending `plan.updated`.
+
+## Coupons
+
+- **Taxes after metric-limited coupons.** A coupon limited to billable metrics now lowers the amount that taxes are computed on, as an unlimited coupon already did. Invoices with such a coupon get lower taxes and totals than before. Invoices issued before v1.59.0 do not change.
+- **Fee type limitation.** A coupon can be limited to fee types (`subscription`, `charge`, `fixed_charge`) with `applies_to.fee_types`. A coupon uses one kind of limitation only: plans, billable metrics or fee types. A customer cannot hold a fee type coupon together with a plan or billable metric coupon, and the API answers `405` when you try.
+
+## API v2 (beta)
+
+- The phase 1 entitlement writes are removed: the whole-map `POST` and `PATCH` on plan and contract entitlements, and the privilege removal route. Use the routes that create, update or delete one value, such as `DELETE /api/v2/plans/{plan_code}/entitlements/{feature_code}/values/{privilege_code}`.
+- A manual payment on a contract wallet credit purchase invoice must cover the whole invoice, and is refused until its taxes are final.
+
+## Other changes
+
+- **Events processor.** The in-memory cache is removed. `LAGO_USE_MEMORY_CACHE` and `LAGO_DEBEZIUM_TOPIC_PREFIX` are no longer read: the events processor always reads from PostgreSQL.
+- **Invoice regeneration.** Regenerating an invoice from the app now only works for a voided invoice that has no replacement yet.
+- **Docker images.** The Compose files and the API image now pin their base images by digest. There is nothing to change in your files.
+
+# Why are we doing this?
+
+The daily usage of the last day included the renewal, priced for the next period. Usage analytics and data exports then showed more usage than was billed for that period.
+
+A coupon limited to billable metrics was applied after the taxes were computed, so its share of the invoice was still taxed.
+
+# What should self-hosted users do?
+
+<Note>
+Cloud users do not need to follow these instructions.
+</Note>
+
+<Warning>
+If you're using a version below `v1.58.0`, please first follow the migration steps for [v1.58.0](/guide/migration/migration-to-v1.58.0).
+Only after completing those should you proceed to v1.59.0.
+</Warning>
+
+### 1. Install Lago v1.59.0
+
+Follow the [update process](/guide/lago-self-hosted/update-instance#update-process). The database migrations run when the API starts.
+
+If your configuration sets `LAGO_USE_MEMORY_CACHE` or `LAGO_DEBEZIUM_TOPIC_PREFIX` for the events processor, you can remove them.
+
+### 2. Check your webhook endpoints
+
+If an endpoint listens to every event type, check that it accepts the `plan_entitlement.*` and `contract_entitlement.*` events, or ignores the ones it does not handle.
+
+### 3. Repair the daily usages (optional)
+
+Only organizations with recurring charges paid in advance are affected. Run the task for each of them.
+
+Open a shell (bash) on your API server, then preview the repair. Nothing is written:
+
+```bash
+bundle exec rails migrations:double_counted_renewal_daily_usages ORGANIZATION_ID=<organization_id> FROM_DATE=2026-01-01
+```
+
+- `ORGANIZATION_ID`: the organization to repair. Required.
+- `FROM_DATE`: only periods ending on or after this date (UTC) are repaired. Required.
+- `SUBSCRIPTION_IDS`: a comma-separated list of subscription IDs. Defaults to all the subscriptions.
+
+Check the listed rows, then apply the repair on one subscription first:
+
+```bash
+bundle exec rails migrations:double_counted_renewal_daily_usages ORGANIZATION_ID=<organization_id> FROM_DATE=2026-01-01 SUBSCRIPTION_IDS=<subscription_id> DRY_RUN=false
+```
+
+Then run it again without `SUBSCRIPTION_IDS`. The task is safe to run more than once: a repaired row is left as it is.
