@@ -24,7 +24,10 @@ description: "Coupons let you offer discounts to your customers. Lago deducts th
         customer account;
       7. Choose whether to set an expiration date, the date after which the
         coupon can no longer be redeemed;
-      8. Select the **plan(s)** or **billable metric(s)** to which the coupon applies (applies to all plans and metrics by default); and
+      8. Optionally, limit the coupon to specific **plans or billable metrics**,
+        or to specific **fee types** (subscription fees, charges fees or fixed
+        charge fees). By default, the coupon applies to all plans, metrics and
+        fee types; and
       9. Click **Add coupon** to confirm.
 
       <Info>
@@ -84,8 +87,11 @@ description: "Coupons let you offer discounts to your customers. Lago deducts th
 </Tabs>
 
 <Info>
-  A coupon can be limited to plans or to billable metrics, not both. Setting
-  both returns an `only_one_limitation_type_per_coupon_allowed` error.
+  A coupon can be limited to plans, to billable metrics or to fee types, but
+  only one of them. In the API, `applies_to` takes `plan_codes`,
+  `billable_metric_codes` or `fee_types` (`subscription`, `charge`,
+  `fixed_charge`). Sending more than one returns an
+  `only_one_limitation_type_per_coupon_allowed` error.
 </Info>
 
 ## Apply coupons
@@ -135,6 +141,17 @@ You can apply several coupons to a customer. A non-reusable coupon can only be
 applied once to a customer account, even if it has not been fully consumed. A coupon applied to a customer continues to apply beyond the expiration date.
 </Info>
 
+A customer's active coupons are limited either by plans and billable metrics,
+or by fee types, never both. Lago refuses to apply, with a `plan_overlapping`
+error:
+
+- A coupon limited to fee types when the customer already has an active coupon
+  limited to plans or billable metrics, and the reverse; and
+- A coupon limited to fee types when the customer already has an active coupon
+  limited to one of the same fee types.
+
+Coupons with no limitation can be applied alongside any other coupon.
+
 Coupons are deducted from future subscription invoices, before tax.
 
 For coupons whose value is a fixed amount:
@@ -151,7 +168,8 @@ For coupons whose value is a fixed amount:
 
 When several coupons are applied to the customer account, Lago deducts them in this order:
 - **Coupons limited to specific billable metrics come first**, if there is at least one subscription associated with the relevant metric;
-- **Coupons limited to specific plans come next**, if there is at least one subscription associated with the relevant plan; and
+- **Coupons limited to specific fee types come next**, if the invoice has fees of these types;
+- **Coupons limited to specific plans follow**, if there is at least one subscription associated with the relevant plan; and
 - **Coupons that apply to all plans** come last, in the order in which they were applied. The coupon applied first is deducted first.
 
 You can see the remaining value, or the number of remaining periods, for each
@@ -214,7 +232,7 @@ coupon in the **Coupons** tab of the customer view.
 <Info>
   Once a coupon has been applied to a customer, you can only edit its name,
   description and expiration settings. The code, type, value, frequency,
-  reusability and plan or metric limitations are locked.
+  reusability and plan, metric or fee type limitations are locked.
 </Info>
 
 ## Remove coupons
