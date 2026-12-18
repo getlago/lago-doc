@@ -117,10 +117,10 @@ lago subscriptions create --external-customer-id cli_quickstart_customer \
 
 ### 4. Send one event and check usage
 
-Save the original timestamp. Reuse both it and the transaction ID if you retry this event.
+Capture the timestamp with subsecond precision after creating the subscription. A whole-second timestamp can fall before its start when commands run quickly, leaving the usage at zero. Reuse both the saved timestamp and transaction ID on retry.
 
 ```bash
-event_timestamp=$(date +%s)
+event_timestamp=$(jq -nr 'now')
 lago events send --external-subscription-id cli_quickstart_subscription \
   --code cli_quickstart_requests --transaction-id cli_quickstart_event \
   --timestamp "$event_timestamp"
@@ -131,7 +131,7 @@ lago customers current-usage cli_quickstart_customer \
 
 After event processing completes, the matching entry in `customer_usage.charges_usage` should show `units: "1.0"` (or an equivalent decimal) and `amount_cents: 100`: **1 request × $1 = $1**. If usage is still zero, read it again after processing. Check the metric, subscription, and timestamp if it remains zero.
 
-Retry only the `lago events send` command above in the same shell, keeping the saved timestamp and transaction ID. Read current usage again: the quantity and charge should remain unchanged. Do not recalculate the timestamp for that retry.
+Retry only the `lago events send` command above in the same shell, keeping the saved timestamp and transaction ID. If the retry returns `transaction_id: value_already_exist`, the duplicate was rejected; continue to the usage check. Investigate any other error. Read current usage again: the quantity and charge should remain unchanged. Do not recalculate the timestamp for that retry.
 
 This verifies the usage charge, not taxes, credits, payment collection, or the full invoice lifecycle. Continue with [integration testing](/guide/integration-testing) or [build billing with a coding agent](/guide/ai-agents/coding-agents).
 
