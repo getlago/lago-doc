@@ -156,6 +156,24 @@ This page lists every table and column that [Lago Data Pipeline](/integrations/d
     | `charge_filters` | json | JSON array of the charge filters used to apply differentiated pricing. Each item holds `invoice_display_name`, `properties` (pricing properties for the filter) and `values`, an array of objects mapping a billable metric filter identifier to the list of filter values. Empty when the charge has no filter. |
 
   </Accordion>
+  <Accordion title="commitments">
+    One row per commitment of a plan, including plans that override a parent plan for a single subscription and deleted plans. Only minimum commitments exist today. A commitment removed from its plan is listed in [`record_deletions`](#deleted-records).
+
+    Plans and subscriptions only: empty for organizations billing with the product catalog.
+
+    | Column | Type | Description |
+    | --- | --- | --- |
+    | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
+    | `lago_id` | string | Unique identifier of the commitment, assigned by Lago. |
+    | `lago_plan_id` | string | Unique identifier of the plan the commitment belongs to, assigned by Lago. For a plan that overrides a parent plan, it is the overriding plan; its `parent_id` in `plans` gives the parent. A deleted plan is not in `plans`. |
+    | `commitment_type` | string | Type of the commitment: `minimum_commitment`. |
+    | `amount_cents` | bigint | Minimum amount to invoice for each billing period, excluding taxes, in cents. When usage stays below it, a true-up fee covers the difference. |
+    | `amount_currency` | string | Currency of `amount_cents`, which is the currency of the plan. |
+    | `invoice_display_name` | string | Name displayed on invoices for the true-up fee. When empty, a default name is used. |
+    | `created_at` | timestamp | Date and time the commitment was created, in UTC. |
+    | `updated_at` | timestamp | Date and time the commitment or its plan was last updated, in UTC, whichever is later. A change of the plan currency updates this row. |
+
+  </Accordion>
   <Accordion title="plans">
     One row per plan that is not deleted, including plans that override a parent plan for a single subscription.
 
@@ -903,6 +921,21 @@ This page lists every table and column that [Lago Data Pipeline](/integrations/d
     | `updated_at` | timestamp | Date and time the row was last updated, in UTC. |
 
   </Accordion>
+  <Accordion title="commitments_taxes">
+    One row per tax applied to a commitment.
+
+    Plans and subscriptions only: empty for organizations billing with the product catalog.
+
+    | Column | Type | Description |
+    | --- | --- | --- |
+    | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
+    | `lago_id` | string | Unique identifier of the commitment tax, assigned by Lago. |
+    | `lago_commitment_id` | string | Unique identifier of the commitment, assigned by Lago. |
+    | `lago_tax_id` | string | Unique identifier of the tax, assigned by Lago. |
+    | `created_at` | timestamp | Date and time the row was created, in UTC. |
+    | `updated_at` | timestamp | Date and time the row was last updated, in UTC. |
+
+  </Accordion>
   <Accordion title="credit_notes_taxes">
     One row per tax applied to a credit note.
 
@@ -1141,7 +1174,7 @@ This page lists every table and column that [Lago Data Pipeline](/integrations/d
     | --- | --- | --- |
     | `organization_id` | string | Unique identifier of the organization, assigned by Lago. |
     | `lago_id` | string | Unique identifier of the deletion record, assigned by Lago. |
-    | `table_name` | string | Table the deleted record belonged to: `fees`, `fees_taxes`, `invoice_subscriptions`, `invoices_taxes`, `credit_notes_taxes`, `billing_entities_taxes`, `customers_taxes`, `rate_cards_taxes`, `plans_taxes` or `contract_rate_cards_terms`. |
+    | `table_name` | string | Table the deleted record belonged to: `fees`, `fees_taxes`, `invoice_subscriptions`, `invoices_taxes`, `credit_notes_taxes`, `billing_entities_taxes`, `customers_taxes`, `rate_cards_taxes`, `plans_taxes`, `contract_rate_cards_terms`, `commitments` or `commitments_taxes`. |
     | `lago_record_id` | string | Unique identifier of the deleted record, matching its `lago_id` in `table_name`. |
     | `deleted_at` | timestamp | Date and time the record was deleted, in UTC. |
     | `created_at` | timestamp | Date and time the row was created, in UTC. |
