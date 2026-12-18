@@ -16,7 +16,11 @@ We're writing to inform you about two changes in Lago v1.59.0 that can need an a
 
 Take a recurring charge paid in advance. The daily usage row of the last day of its period counted the units added during the period, plus all the units billed on the renewal invoice. From v1.59.0, this row holds the usage of the closed period, as the other days do. Invoices are not affected.
 
-Rows stored before v1.59.0 are not corrected when you upgrade. The `migrations:double_counted_renewal_daily_usages` task repairs them, one organization at a time. It computes the usage again from the events and updates each row in place, so the data exports replace it. A row whose plan changed since, or that has a minimum spend, is skipped and listed.
+Rows stored before v1.59.0 are not corrected when you upgrade. The `migrations:double_counted_renewal_daily_usages` task repairs them, one organization at a time. It computes the usage again from the events, with the current charges of the plan, and updates each row in place, so the data exports replace it. A row whose other charges would change, because the plan was edited or has a minimum spend for example, is skipped and listed.
+
+<Warning>
+The repaired charge itself is priced with its current price. If its price changed since the period of the row, the repaired amount uses the new price. Check the amounts before and after in the preview for each subscription before you apply the repair.
+</Warning>
 
 ## Events processor settings
 
@@ -57,10 +61,10 @@ bundle exec rails migrations:double_counted_renewal_daily_usages ORGANIZATION_ID
 - `FROM_DATE`: only periods ending on or after this date (UTC) are repaired. Required.
 - `SUBSCRIPTION_IDS`: a comma-separated list of subscription IDs. Defaults to all the subscriptions.
 
-Check the listed rows, then apply the repair on one subscription first:
+Each listed row shows its units, amount, taxes and total before and after the repair. Check them for every subscription. To leave out a subscription whose price changed since, list only the others in `SUBSCRIPTION_IDS`. Then apply the repair on one subscription first:
 
 ```bash
 bundle exec rails migrations:double_counted_renewal_daily_usages ORGANIZATION_ID=<organization_id> FROM_DATE=2026-01-01 SUBSCRIPTION_IDS=<subscription_id> DRY_RUN=false
 ```
 
-Then run it again without `SUBSCRIPTION_IDS`. The task is safe to run more than once: a repaired row is left as it is.
+Then apply it to the other subscriptions you checked. The task is safe to run more than once: a repaired row is left as it is.
