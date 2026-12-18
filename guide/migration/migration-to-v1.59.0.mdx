@@ -1,6 +1,6 @@
 ---
 title: "Migration to v1.59.0"
-description: "Lago v1.59.0 fixes the daily usage of the last day of a period and adds a task to repair stored rows. It also sends entitlement webhooks to every endpoint, taxes invoices after metric-limited coupons, and removes two events processor settings."
+description: "Lago v1.59.0 fixes the daily usage of the last day of a period and adds a task to repair stored rows. It also taxes invoices after metric-limited coupons, and removes two events processor settings."
 ---
 
 Dear Lago Community, 👋
@@ -8,7 +8,6 @@ Dear Lago Community, 👋
 We're writing to inform you about the changes in Lago v1.59.0 that can need an action from self-hosted users:
 
 - **The daily usage of the last day of a period is fixed.** Rows stored before v1.59.0 can count some units twice. A new task repairs them.
-- **Entitlement webhooks are always sent.** Webhook endpoints that listen to every event type start to receive the `plan_entitlement.*` and `contract_entitlement.*` events.
 - **Invoices with a coupon limited to billable metrics are taxed after the coupon.** Their taxes and totals can be lower than before.
 - **The events processor no longer reads `LAGO_USE_MEMORY_CACHE` and `LAGO_DEBEZIUM_TOPIC_PREFIX`.** You can remove them from your configuration.
 
@@ -22,19 +21,16 @@ Take a recurring charge paid in advance. The daily usage row of the last day of 
 
 Rows stored before v1.59.0 are not corrected when you upgrade. The `migrations:double_counted_renewal_daily_usages` task repairs them, one organization at a time. It computes the usage again from the events and updates each row in place, so the data exports replace it. A row whose plan changed since, or that has a minimum spend, is skipped and listed.
 
-## Entitlement webhooks
-
-The `plan_entitlement.*` and `contract_entitlement.*` events were only sent behind a rollout flag. From v1.59.0, every write to the entitlements of a catalog plan or a contract sends them, through API v2 and GraphQL. A webhook endpoint that listens to every event type receives them. Plans that are not catalog plans keep sending `plan.updated`.
-
 ## Coupons
 
 - **Taxes after metric-limited coupons.** A coupon limited to billable metrics now lowers the amount that taxes are computed on, as an unlimited coupon already did. Invoices with such a coupon get lower taxes and totals than before. Invoices issued before v1.59.0 do not change.
 - **Fee type limitation.** A coupon can be limited to fee types (`subscription`, `charge`, `fixed_charge`) with `applies_to.fee_types`. A coupon uses one kind of limitation only: plans, billable metrics or fee types. A customer cannot hold a fee type coupon together with a plan or billable metric coupon, and the API answers `405` when you try.
 
-## API v2
+## API v2 (beta)
 
-- The phase 1 entitlement writes are removed from the entitlement endpoints, which are still in beta: the whole-map `POST` and `PATCH` on plan and contract entitlements, and the privilege removal route. Use the routes that create, update or delete one value, such as `DELETE /api/v2/plans/{plan_code}/entitlements/{feature_code}/values/{privilege_code}`.
-- A manual payment on a contract wallet credit purchase invoice must cover the whole invoice, and is refused until its taxes are final.
+- **Entitlement webhooks.** The `plan_entitlement.*` and `contract_entitlement.*` events were only sent behind a rollout flag. From v1.59.0, every write to the entitlements of a catalog plan or a contract sends them, through API v2 and GraphQL. A webhook endpoint that listens to every event type receives them. Plans that are not catalog plans keep sending `plan.updated`.
+- **Entitlement writes.** The phase 1 entitlement writes are removed: the whole-map `POST` and `PATCH` on plan and contract entitlements, and the privilege removal route. Use the routes that create, update or delete one value, such as `DELETE /api/v2/plans/{plan_code}/entitlements/{feature_code}/values/{privilege_code}`.
+- **Contract wallets.** A manual payment on a contract wallet credit purchase invoice must cover the whole invoice, and is refused until its taxes are final.
 
 ## Other changes
 
@@ -65,11 +61,7 @@ Follow the [update process](/guide/lago-self-hosted/update-instance#update-proce
 
 If your configuration sets `LAGO_USE_MEMORY_CACHE` or `LAGO_DEBEZIUM_TOPIC_PREFIX` for the events processor, you can remove them.
 
-### 2. Check your webhook endpoints
-
-If an endpoint listens to every event type, check that it accepts the `plan_entitlement.*` and `contract_entitlement.*` events, or ignores the ones it does not handle.
-
-### 3. Repair the daily usages (optional)
+### 2. Repair the daily usages (optional)
 
 Only organizations with recurring charges paid in advance are affected. Run the task for each of them.
 
