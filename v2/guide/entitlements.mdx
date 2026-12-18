@@ -74,13 +74,13 @@ curl --request POST \
       "description": "Number of users that can be added to the account",
       "privileges": [
         { "code": "max", "name": "Maximum seats", "value_type": "integer" },
-        { "code": "min", "name": "Minimum seats", "value_type": "integer" },
+        { "code": "max_guests", "name": "Maximum guest users", "value_type": "integer" },
         { "code": "allow_admin_user", "name": "Allow admin user", "value_type": "boolean" },
         {
           "code": "tier",
           "name": "Seat tier",
           "value_type": "select",
-          "select_options": ["standard", "admin"]
+          "select_options": ["standard", "premium"]
         }
       ]
     }
@@ -129,8 +129,9 @@ curl --request POST \
       "feature_code": "seats",
       "values": [
         { "privilege_code": "max", "value": 20 },
-        { "privilege_code": "min", "value": 10 },
-        { "privilege_code": "allow_admin_user", "value": false }
+        { "privilege_code": "max_guests", "value": 10 },
+        { "privilege_code": "allow_admin_user", "value": false },
+        { "privilege_code": "tier", "value": "standard" }
       ]
     }
   }'
@@ -146,7 +147,7 @@ curl --request PUT \
 
 ```bash Delete one value
 curl --request DELETE \
-  --url https://api.getlago.com/api/v2/plans/{plan_code}/entitlements/seats/values/min \
+  --url https://api.getlago.com/api/v2/plans/{plan_code}/entitlements/seats/values/tier \
   --header 'Authorization: Bearer __YOUR_API_KEY__'
 ```
 
@@ -186,7 +187,7 @@ curl --request PUT \
 
 ```bash Remove the plan value for this contract
 curl --request PUT \
-  --url https://api.getlago.com/api/v2/contracts/{contract_external_id}/entitlements/seats/values/min \
+  --url https://api.getlago.com/api/v2/contracts/{contract_external_id}/entitlements/seats/values/max_guests \
   --header 'Authorization: Bearer __YOUR_API_KEY__' \
   --header 'Content-Type: application/json' \
   --data '{ "value": null }'
@@ -263,9 +264,9 @@ when it follows the plan.
       "feature_code": "seats",
       "source": "plan",
       "values": [
-        { "privilege_code": "max", "value": 30, "plan_value": 25, "source": "contract" },
-        { "privilege_code": "min", "value": null, "plan_value": 10, "source": "contract" },
-        { "privilege_code": "allow_admin_user", "value": false, "plan_value": false, "source": "plan" }
+        { "privilege_code": "allow_admin_user", "value": false, "plan_value": false, "source": "plan" },
+        { "privilege_code": "max_guests", "value": null, "plan_value": 10, "source": "contract" },
+        { "privilege_code": "max", "value": 30, "plan_value": 25, "source": "contract" }
       ]
     }
   ],
