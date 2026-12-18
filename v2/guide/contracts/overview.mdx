@@ -4,9 +4,9 @@ description: "Apply a Plan to a customer and set when their Contract starts."
 keywords: ["Lago", "contract", "external_contract_id", "billing_anchor_date"]
 ---
 
-A Contract connects a customer to a Plan and defines when their billing starts. It brings the Plan's applied Rate Cards, quantities and phases into that customer's agreement.
+A Contract connects a customer to a Plan and defines their billing terms and intended start date. It brings the Plan's applied Rate Cards, quantities and phases into that customer's agreement.
 
-Use a Contract to start a customer's offer. If the customer needs different terms, configure [Contract overrides](/v2/guide/contracts/overrides) before the Contract starts.
+Create a Contract directly to use the Plan's terms. If the customer needs different terms, [create a draft, save the overrides and publish](/v2/guide/contracts/overrides) when ready. A draft does not bill, even if its start date passes.
 
 ## How Contracts work
 
@@ -29,8 +29,8 @@ Prepare these fields:
 
 | Field | Purpose |
 | --- | --- |
-| `external_id` | Your identifier for the Contract. It can be reused after a Contract ends. Only one pending or active Contract can use it at a time. |
-| `contract_code` | Required. Identifies one specific Contract among those sharing the same `external_id`. |
+| `external_id` | Your identifier for the Contract. It can be reused after a Contract ends. Only one draft, pending or active Contract can use it at a time. |
+| `code` | Required at creation. Identifies one specific Contract among those sharing the same `external_id`. Pass it as the `contract_code` query parameter when selecting that Contract. |
 | `external_customer_id` | The customer to bill. This cannot change after creation. |
 | `plan_code` | The Plan to apply. |
 
@@ -38,7 +38,9 @@ For optional fields and the complete schema, see [Create a Contract](/v2/api-ref
 
 ## Set the start and billing dates
 
-Set `started_at` to choose when the Contract starts. Omitting it starts the Contract now. A future timestamp creates a `pending` Contract.
+Set `started_at` to choose the intended start. For creation without `status: "draft"`, omitting it starts the Contract now; a future timestamp creates a `pending` Contract.
+
+A draft requires an explicit `started_at` and stays draft until you publish it. See [Contract lifecycle](/v2/guide/contracts/lifecycle) for statuses and transitions.
 
 Use `billing_anchor_date` to define the end of its first billing cycle. Each applied Rate Card then follows its configured billing interval and phase sequence. See [Billing timeline](/v2/guide/contracts/billing-timeline) for cycle boundaries and phases.
 
@@ -49,7 +51,16 @@ Use `billing_anchor_date` to define the end of its first billing cycle. Each app
 
 The scheduling diagrams and Rate-change example are now in [Billing timeline](/v2/guide/contracts/billing-timeline).
 
+## Choose your creation flow
+
+| Customer terms | Flow |
+| --- | --- |
+| Use the Plan as configured | Create without draft status. Billing can start immediately. |
+| Prepare customer-specific terms | Create a draft, save supported overrides, review and publish. Follow [Contract overrides](/v2/guide/contracts/overrides). |
+
 ## Create a Contract
+
+The following flow uses the Plan as configured. No separate publication is needed.
 
 <Tabs>
   <Tab title="Dashboard">
@@ -80,7 +91,7 @@ curl --location --request POST "$LAGO_URL/api/v2/contracts" \
   --data-raw '{
     "contract": {
       "external_id": "contract_example",
-      "contract_code": "contract_example_2027",
+      "code": "contract_example_2027",
       "external_customer_id": "customer_example",
       "plan_code": "api_monthly",
       "started_at": "2027-01-01T00:00:00Z",
@@ -109,14 +120,14 @@ Use the same `contract_code` to retrieve this Contract after it ends, even if an
 
 Use [Current usage](/v2/guide/events/retrieve-usage#retrieve-current-usage) for provisional amounts and [invoices and fees](/v2/guide/invoicing/fees) for billed results. Check invoice and payment status separately.
 
-You can edit applied Rate Cards and phases while the Contract is `pending`. Once it is `active`, these settings are locked. Inherited Rate prices can still change; see [Billing timeline](/v2/guide/contracts/billing-timeline#how-phases-interact-with-rate-changes).
+You can edit applied Rate Cards and phases while the Contract is `draft` or `pending`. A pending Contract starts automatically at its start date; use draft to keep unfinished terms from billing. Once it is `active`, these settings are locked. Inherited Rate prices can still change; see [Billing timeline](/v2/guide/contracts/billing-timeline#how-phases-interact-with-rate-changes).
 
 <CardGroup cols={2}>
   <Card title="Billing timeline" icon="arrows-spin" href="/v2/guide/contracts/billing-timeline">
     Understand billing cycles, phases and Rate changes.
   </Card>
   <Card title="Contract overrides" icon="sliders" href="/v2/guide/contracts/overrides">
-    Adjust one customer's pricing before the start.
+    Prepare customer-specific terms in draft, then publish.
   </Card>
   <Card title="Create a contract (API)" icon="code" href="/v2/api-reference/contracts/create">
     `POST /contracts`
