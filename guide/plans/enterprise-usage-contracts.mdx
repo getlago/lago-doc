@@ -51,13 +51,15 @@ The [plan API](/api-reference/plans/create) uses cents for the minimum and a dec
 
 ### Send usage and preview the bill
 
-Send the following body to [`POST /api/v1/events`](/api-reference/events/usage) with the ID of the subscription you assigned. This fixture describes 100,000 requests represented by one usage record in January 2027, in UTC. In an integration, use the actual occurrence time and the same transaction ID and timestamp on retries. Check the subscription's [current usage](/guide/events/retrieve-usage) after the event is processed. Expect 100,000 requests and \$4,000 of usage.
+Send the following body to [`POST /api/v1/events`](/api-reference/events/usage) with the ID of the subscription you assigned. This fixture represents 100,000 requests on January 15, 2027 (UTC). Use it as written only after that time has passed and while January 2027 is still the subscription's current usage period. To run the check at another time, use an active test subscription and set `timestamp` to a Unix timestamp in seconds within its current usage period, after activation and no later than now. For live events use the actual occurrence time. Reuse the same transaction ID and timestamp on retries.
+
+After processing, check the subscription's [current usage](/guide/events/retrieve-usage). For this fixture alone, expect 100,000 requests and \$4,000 of usage.
 
 ```json
 {"event":{"transaction_id":"enterprise-requests-2027-01-15-01","external_subscription_id":"enterprise-2027","code":"completed_requests","timestamp":1799971200,"properties":{"requests":"100000"}}}
 ```
 
-Use [`POST /api/v1/invoices/preview`](/api-reference/invoices/preview) for the next invoice on the active subscription. The preview calculates line items without finalizing an invoice. Run the year-end cases separately using billing periods and usage that reach the contract close. A first-month preview validates the first-month calculation.
+Use [`POST /api/v1/invoices/preview`](/api-reference/invoices/preview) for the next invoice on the active subscription. Previewing an existing subscription requires the invoice preview add-on in addition to the premium license. The preview calculates line items without finalizing an invoice. Run the year-end cases separately using billing periods and usage that reach the contract close. A first-month preview validates the first-month calculation.
 
 ```json
 {"customer":{"external_id":"enterprise-customer"},"subscriptions":{"external_ids":["enterprise-2027"]}}
