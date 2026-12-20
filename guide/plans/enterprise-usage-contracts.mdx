@@ -1,0 +1,90 @@
+---
+title: "Bill enterprise usage contracts with Lago Cloud"
+description: "Turn negotiated usage prices, annual minimums, and prepaid credits into Lago Cloud configuration and invoices you can verify before launch."
+---
+
+A customer signs a \$75,000 annual minimum and pays for actual usage each month. What should the first invoice show? What happens if they use only \$72,000 by year-end? This guide maps those terms to Lago Cloud and gives Finance and Engineering the same numbers to check.
+
+## Choose the configuration from the signed terms
+
+| The customer agreed to | Configure in Lago | What to verify |
+| --- | --- | --- |
+| Actual usage monthly, with a year-end shortfall payment | [Yearly minimum with monthly usage invoices](/guide/plans/commitment#annual-commitment-with-monthly-usage-invoices) | Monthly invoices show usage. The closing invoice adds any shortfall for the year. |
+| A minimum spend every month | [Monthly plan minimum](/guide/plans/commitment) | Every billing period has its own floor. Heavy months do not offset light months. |
+| Cash up front that can pay for eligible usage | [Purchased wallet credits](/guide/wallet-and-prepaid-credits/overview) | Confirm when funds settle, which charges qualify, and when credits expire. |
+| Different rates for one customer on a shared plan | [Subscription overrides](/guide/subscriptions/assign-plan#overriding-a-plan) | Compare the customer's prices with the shared plan and confirm other customers retain their prices. |
+
+Record the currency, billing timezone, effective dates, usage units, rate, invoice cadence, minimum period, credit eligibility, and payment terms before configuring the deal. Confirm access to the relevant Lago Cloud features. Minimum commitments, overrides, and invoice previews require a premium license. The Real-time usage add-on is available on request.
+
+## Work through a \$75,000 annual commitment
+
+The contract starts January 1. Each completed request costs \$0.04. Usage is invoiced monthly in arrears, with a \$75,000 minimum measured across the year. Assume a full calendar year in USD with no base fee, taxes, discounts, credits, or amendments.
+
+| Period | Billable requests | Expected invoice amounts |
+| --- | ---: | ---: |
+| January through June | 100,000 per month | 6 × \$4,000 = \$24,000 |
+| July through November | 200,000 per month | 5 × \$8,000 = \$40,000 |
+| December | 200,000 | \$8,000 usage + \$3,000 true-up = \$11,000 |
+| Full year | 1,800,000 | \$72,000 usage + \$3,000 true-up = \$75,000 |
+
+The true-up is `max(0, minimum − eligible pre-tax charges before discounts)`. If annual usage reaches \$80,000, the true-up is zero. If the parties instead agree to twelve \$6,250 monthly minimums, the same activity bills \$85,500 across the year. Confirm the period in the contract before configuring the floor.
+
+### Configure the deal
+
+1. In **Billable metrics**, create a metered **Sum** metric called `completed_requests` that sums the `requests` property. A batch can report the total requests completed together. Send separate events when their billing periods differ. [Create a metric](/guide/billable-metrics/create-billable-metrics)
+2. On the plan, choose **Yearly**, enable monthly usage invoicing, set the base fee to zero, and add an in-arrears standard charge of \$0.04 per request. Set the minimum to \$75,000. Select the applicable billing entity and tax configuration for the real deal. [Configure a plan](/guide/plans/overview) · [Plan API](/api-reference/plans/create)
+3. Assign the plan to the customer, starting January 1 on calendar billing for this example. For a shared plan, override the negotiated price and minimum on that subscription instead. Confirm the date in the customer's billing timezone. [Assign a plan](/guide/subscriptions/assign-plan) · [Subscription API](/api-reference/subscriptions/assign-plan)
+
+The [plan API](/api-reference/plans/create) uses cents for the minimum and a decimal string in dollars for the standard per-unit rate. Replace the sample metric UUID with the ID returned when you create the metric.
+
+```json
+{
+  "plan": {
+    "name": "Enterprise annual usage", "code": "enterprise_annual_usage",
+    "interval": "yearly", "amount_cents": 0, "amount_currency": "USD",
+    "pay_in_advance": false, "bill_charges_monthly": true,
+    "minimum_commitment": {"amount_cents": 7500000, "invoice_display_name": "Annual minimum true-up"},
+    "charges": [{"billable_metric_id": "00000000-0000-4000-8000-000000000001", "charge_model": "standard", "pay_in_advance": false, "properties": {"amount": "0.04"}}]
+  }
+}
+```
+
+### Send usage and preview the bill
+
+Send the following body to [`POST /api/v1/events`](/api-reference/events/usage) with the ID of the subscription you assigned. This fixture represents 100,000 requests on January 15, 2027 (UTC). Use it as written only after that time has passed and while January 2027 is still the subscription's current usage period. To run the check at another time, use an active test subscription and set `timestamp` to a Unix timestamp in seconds within its current usage period, after activation and no later than now. For live events use the actual occurrence time. Reuse the same transaction ID and timestamp on retries.
+
+After processing, check the subscription's [current usage](/guide/events/retrieve-usage). For this fixture alone, expect 100,000 requests and \$4,000 of usage.
+
+```json
+{"event":{"transaction_id":"enterprise-requests-2027-01-15-01","external_subscription_id":"enterprise-2027","code":"completed_requests","timestamp":1799971200,"properties":{"requests":"100000"}}}
+```
+
+Use [`POST /api/v1/invoices/preview`](/api-reference/invoices/preview) for the next invoice on the active subscription. Previewing an existing subscription requires the invoice preview add-on in addition to the premium license. The preview calculates line items without finalizing an invoice. Run the year-end cases separately using billing periods and usage that reach the contract close. A first-month preview validates the first-month calculation.
+
+```json
+{"customer":{"external_id":"enterprise-customer"},"subscriptions":{"external_ids":["enterprise-2027"]}}
+```
+
+## Add prepaid AI usage when customers fund a balance
+
+Suppose the deal instead starts with \$2,000 of paid credit for inference. Configure a wallet at \$1 per credit and scope it to the relevant billable metric. Once payment settles, \$600 of eligible usage leaves \$1,400 after the subscription invoice applies the credits, assuming no taxes, credit notes, or other charges. Check the **ongoing** balance for an estimate that includes current usage. [Wallet scope and balances](/guide/wallet-and-prepaid-credits/overview)
+
+Embed the [customer portal](/guide/customers/customer-portal) to show usage, balances, invoices, and manual top-ups. Call [`GET /api/v1/customers/{external_customer_id}/portal_url`](/api-reference/customers/customer-portal) from your server when an authorized customer opens billing. The URL expires after 12 hours. Read the customer ID from your authenticated account mapping.
+
+For automatic paid refills through Stripe, configure the threshold, connect Stripe, and collect a payment method. A failed payment leaves the wallet unfunded for that purchase. Your application decides when to pause or continue service. [Top-ups and settlement](/guide/wallet-and-prepaid-credits/wallet-top-up-and-void)
+
+When a deal combines a minimum and a wallet, verify the minimum before discounts, then check whether the wallet can cover each resulting fee. For example, a \$5,000 monthly minimum on \$4,000 of usage adds a \$1,000 true-up. If the wallet is limited to usage charges and scoped to that metric, check that the \$1,000 true-up remains payable and that only the eligible usage draws from the wallet. [Wallet application scope](/guide/wallet-and-prepaid-credits/overview#application-scope)
+
+## Review the invoice before going live
+
+Rehearse with isolated test data and compare every line with the signed deal. Check the next invoice again after a negotiated change using [subscription edits and dry-run invoices](/guide/subscriptions/edit-subscription).
+
+| Test | Expected evidence |
+| --- | --- |
+| Annual usage of \$72,000 / \$75,000 / \$80,000 | True-up of \$3,000 / \$0 / \$0. Reconcile the closing invoice with prior monthly invoices. |
+| Duplicate usage record or late arrival | Retry with the same transaction ID and timestamp and confirm it is billed once. Test late usage on both sides of invoice finalization and agree how Finance will correct a closed period. |
+| Mid-contract rate change or new payment terms | Compare usage and preview line items around the effective date. Verify the next invoice's rate and due date, and confirm finalized invoices retain their original terms. |
+| Failed refill, expired credits, or exhausted wallet | Check the settlement status, remaining eligible balance, and application response. For multiple wallets, verify eligibility, expiry, and application order. |
+| Taxes, coupons, and reconciliation | Compare the actual pre-tax commitment base, taxes, credits, and payable total with the contract. Reconcile to the payment processor and [export invoice lines](/guide/invoicing/export) for Finance. |
+
+[Mistral's billing workflow](https://getlago.com/blog/mistral-billing) shows model-specific usage, prepaid wallets, and standard and negotiated billing in production. Mistral controls product access, Lago calculates charges and generates invoices, and Stripe collects payments.
