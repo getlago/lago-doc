@@ -1,0 +1,70 @@
+---
+title: "Migration to v1.59.0"
+description: "Lago v1.59.0 fixes the daily usage of the last day of a period and adds a task to repair the rows stored before. It also removes two events processor settings."
+---
+
+Dear Lago Community, 👋
+
+We're writing to inform you about two changes in Lago v1.59.0 that can need an action from self-hosted users:
+
+- **The daily usage of the last day of a period is fixed.** Rows stored before v1.59.0 can count some units twice. A new task repairs them.
+- **The events processor no longer reads `LAGO_USE_MEMORY_CACHE` and `LAGO_DEBEZIUM_TOPIC_PREFIX`.** You can remove them from your configuration.
+
+# What are the changes?
+
+## Daily usage of the last day of a period
+
+Take a recurring charge paid in advance. The daily usage row of the last day of its period counted the units added during the period, plus all the units billed on the renewal invoice. From v1.59.0, this row holds the usage of the closed period, as the other days do. Invoices are not affected.
+
+Rows stored before v1.59.0 are not corrected when you upgrade. The `migrations:double_counted_renewal_daily_usages` task repairs them, one organization at a time. It computes the usage again from the events, with the current charges of the plan, and updates each row in place, so the data exports replace it. A row whose other charges would change, because the plan was edited or has a minimum spend for example, is skipped and listed.
+
+<Warning>
+The repaired charge itself is priced with its current price. If its price changed since the period of the row, the repaired amount uses the new price. Check the amounts before and after in the preview for each subscription before you apply the repair.
+</Warning>
+
+## Events processor settings
+
+The in-memory cache of the events processor is removed. It always reads from PostgreSQL, and `LAGO_USE_MEMORY_CACHE` and `LAGO_DEBEZIUM_TOPIC_PREFIX` are no longer read.
+
+# Why are we doing this?
+
+The daily usage of the last day included the renewal, priced for the next period. Usage analytics and data exports then showed more usage than was billed for that period.
+
+# What should self-hosted users do?
+
+<Note>
+Cloud users do not need to follow these instructions.
+</Note>
+
+<Warning>
+If you're using a version below `v1.58.0`, please first follow the migration steps for [v1.58.0](/guide/migration/migration-to-v1.58.0).
+Only after completing those should you proceed to v1.59.0.
+</Warning>
+
+### 1. Install Lago v1.59.0
+
+Follow the [update process](/guide/lago-self-hosted/update-instance#update-process). The database migrations run when the API starts.
+
+If your configuration sets `LAGO_USE_MEMORY_CACHE` or `LAGO_DEBEZIUM_TOPIC_PREFIX` for the events processor, you can remove them.
+
+### 2. Repair the daily usages (optional)
+
+Only organizations with recurring charges paid in advance are affected. Run the task for each of them.
+
+Open a shell (bash) on your API server, then preview the repair. Nothing is written:
+
+```bash
+bundle exec rails migrations:double_counted_renewal_daily_usages ORGANIZATION_ID=<organization_id> FROM_DATE=2026-01-01
+```
+
+- `ORGANIZATION_ID`: the organization to repair. Required.
+- `FROM_DATE`: only periods ending on or after this date (UTC) are repaired. Required.
+- `SUBSCRIPTION_IDS`: a comma-separated list of subscription IDs. Defaults to all the subscriptions.
+
+Each listed row shows its units, amount, taxes and total before and after the repair. Check them for every subscription. To leave out a subscription whose price changed since, list only the others in `SUBSCRIPTION_IDS`. Then apply the repair on one subscription first:
+
+```bash
+bundle exec rails migrations:double_counted_renewal_daily_usages ORGANIZATION_ID=<organization_id> FROM_DATE=2026-01-01 SUBSCRIPTION_IDS=<subscription_id> DRY_RUN=false
+```
+
+Then apply it to the other subscriptions you checked. The task is safe to run more than once: a repaired row is left as it is.
