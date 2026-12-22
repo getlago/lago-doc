@@ -1,21 +1,13 @@
 ---
 title: "Whop"
 sidebarTitle: "Whop"
-description: "Connect Whop to Lago to charge your customers' saved payment methods, share checkout links and refund credit notes."
+description: "Connect Whop to Lago, link customers and collect invoice payments automatically when Lago generates invoices."
 keywords: ["Lago", "Whop", "payments", "payment provider"]
 ---
 
-<Info>
-    This integration is community-maintained, and therefore Lago provides only limited support.
-</Info>
+[Whop](https://whop.com) is a payments platform for online businesses. Lago meters usage, prices it and issues the invoice. Whop collects the payment on your Whop account, with the payment methods saved there.
 
-<Note>
-V2 lists webhook event types but does not document V2 webhook payloads yet. Webhook links on this page point to the legacy (v1) webhook reference.
-</Note>
-
-## About Whop
-
-[Whop](https://whop.com) is a payments platform for online businesses. With the Whop integration, Lago can:
+With the Whop integration, Lago can:
 
 - Save a payment method for each customer through a Whop setup checkout;
 - Charge that payment method automatically when an invoice is finalized;
@@ -23,98 +15,260 @@ V2 lists webhook event types but does not document V2 webhook payloads yet. Webh
 - Refund credit notes through Whop; and
 - Mark invoices whose payment was lost in a dispute.
 
-## Prerequisites
-
-Before connecting Whop to Lago, get these from your Whop dashboard:
-
-- Your Whop **account ID**, which starts with `biz_`; and
-- A Whop **API key** with these permissions: `payment:charge`, `payment:basic:read`, `payment:manage`, `plan:create`, `checkout_configuration:create`, `checkout_configuration:delete`, `member:basic:read`, `member:payment_methods:read` and `developer:manage_webhook`.
-
-<Tip>
-    To test the integration, use an API key and account ID from a Whop sandbox account. A Lago sandbox only accepts Whop sandbox credentials.
-</Tip>
-
-## Connect Whop to Lago
-
-To connect Whop to Lago, navigate to your Lago UI, then go to **Integrations** > **Built by community**, and add a new **Whop** connection:
-
-1. Click **Add a connection**;
-2. Type a connection **name**;
-3. Type a unique connection **code**;
-4. Paste your Whop **API key**;
-5. Paste your Whop **account ID**;
-6. Optionally, type a **redirect URL** where your customers land after a Whop checkout. It must start with `https://`. Without one, Whop redirects them to `https://whop.com/`; and
-7. Turn on **Use Whop sandbox** if your API key comes from a Whop sandbox account. You can't change this setting after connecting.
-
-## Webhooks
-
-Lago registers its webhook endpoint in your Whop account automatically with the API key of the connection. There is nothing to copy into the Whop dashboard.
-
-Lago listens to payment, setup, refund and dispute events, and uses them to update payment statuses. If an event never arrives, Lago checks the payment with Whop after it has been processing for 30 minutes.
-
 <Note>
-    Deleting the connection in Lago does not remove the webhook endpoint from your Whop account. Delete it from the Whop dashboard if you no longer need it.
+V2 lists webhook event types but does not document V2 webhook payloads yet. Webhook links on this page point to the legacy (v1) webhook reference.
 </Note>
 
-## Connect a Lago customer to Whop
+## Integration setup
 
-To collect payments for your Lago invoices via Whop, link a Lago customer to a Whop connection. When creating or editing a customer in Lago, select the relevant Whop connection under **Connect to external apps**, then choose one of these options:
+Before you start, get these from your Whop dashboard:
 
-- **Create this customer in Whop automatically**: Lago generates a Whop setup checkout link. The customer becomes a Whop member when they save a payment method through it.
-- **Whop member ID**: enter the ID of an existing Whop member. Lago uses the member's most recent payment method, or generates a setup checkout link when the member has none.
+- Your Whop **account ID**, which starts with `biz_`; and
+- A Whop **API key** with the [required permissions](#whop-api-key-permissions).
 
-Lago sends the setup checkout link in the [`customer.checkout_url_generated`](/api-reference/webhooks/messages#param-customer-checkout-url-generated) webhook, so you need a webhook endpoint in Lago to receive it. Forward the link to your customer. Once they save a payment method, Lago stores it on the customer and uses it for the next payments.
+To set up the integration with Whop through the user interface:
 
-You can also do this through the [API](/v2/api-reference/customers/update):
+1. In the side menu, select **"Settings"**;
+2. Select the **"Integrations"** tab, then **"Built by community"**, where the app lists Whop;
+3. Click **"Whop"** and add a new connection;
+4. Give this new connection a name and a code;
+5. Enter your **Whop API key** and your **Whop account ID**;
+6. Turn on **"Use Whop sandbox"** if the API key comes from a Whop sandbox account;
+7. Optionally, enter a [redirect URL](#redirect-url-after-checkout); and
+8. Click **"Connect Whop"** to confirm.
 
-```bash Request
+<Frame caption="Connecting a Whop account to Lago">
+  <img src="/guide/payments/images/whop-connection.png" alt="Connect Whop dialog with the name, code, API key, account ID, sandbox and redirect URL fields" />
+</Frame>
+
+Lago registers its webhook endpoint in your Whop account with this API key. There is nothing to copy into the Whop dashboard.
+
+<Info>
+  A Lago sandbox only accepts Whop sandbox credentials, so **"Use Whop sandbox"** is always on there.
+</Info>
+
+### Whop API key permissions
+
+Grant the API key these permissions, otherwise the Whop integration does not work properly:
+
+| Permission | Used to |
+|---|---|
+| `payment:charge` | Charge saved payment methods |
+| `payment:basic:read` | Read the status of payments and refunds |
+| `payment:manage` | Refund payments, and void the ones that should no longer be collected |
+| `plan:create` | Set the price of a charge or a checkout link |
+| <span className="whitespace-nowrap">`checkout_configuration:create`</span> | Generate checkout links |
+| <span className="whitespace-nowrap">`checkout_configuration:delete`</span> | Delete checkout links that are no longer valid |
+| `member:basic:read` | Read the Whop member linked to a customer |
+| `member:payment_methods:read` | Read the member's saved payment methods |
+| `developer:manage_webhook` | Register the Lago webhook endpoint |
+
+## Edit the connection
+
+You can change the name, code, API key and redirect URL of an existing connection without losing its customers. Open the connection and click **"Edit"**. The API key field shows the stored key masked: leave it as is to keep it, or replace it with a new key.
+
+The account ID and the sandbox setting can't be changed. To use another Whop account, add a new connection.
+
+If Whop refuses the webhook registration, for example because the key lacks `developer:manage_webhook`, Lago sends a [`payment_provider.error`](/api-reference/webhooks/messages#param-payment-provider-error) webhook. Fix the permissions in Whop, then save the connection again in Lago to retry.
+
+<Warning>
+  Deleting the connection unlinks its customers from Whop in Lago. It does not remove the webhook endpoint from your Whop account: delete it from the Whop dashboard.
+</Warning>
+
+## Redirect URL after checkout
+
+Set a redirect URL where your end customer lands after completing a Whop checkout.
+If you do not define one, your end customer is redirected to `https://whop.com/`.
+
+You can edit or delete the redirect URL. The change only applies to checkout links created afterwards.
+
+<Warning>
+  The URL must begin with `https://`. Whop does not accept `http://`.
+</Warning>
+
+## Customer information
+
+To collect payments automatically, the Lago customer must be linked to a Whop member that has a saved payment method.
+
+### New customer
+
+If the customer is not a Whop member yet, let Lago send them a setup checkout link.
+
+<Tabs>
+  <Tab title="Dashboard">
+    When creating or editing the customer, go to **"Connect to external apps"**:
+
+    1. Click **"Add a connection"** and choose the payment category;
+    2. Select your Whop connection as the **connected account**;
+    3. Leave the **customer ID** field blank; and
+    4. **Enable** the option **"Create this customer in Whop automatically"**.
+
+    <Frame caption="Creation of a new customer with Whop">
+      <img src="/guide/payments/images/whop-customer-new.png" alt="Customer connection form with Whop selected and the automatic creation option enabled" />
+    </Frame>
+  </Tab>
+  <Tab title="API">
+    Set `sync_with_provider` to `true` and leave out `provider_customer_id` ([learn more](/v2/api-reference/customers/create)).
+
+    ```bash
+    LAGO_URL="https://api.getlago.com"
+    API_KEY="__YOUR_API_KEY__"
+
+    curl --location --request POST "$LAGO_URL/api/v2/customers" \
+      --header "Authorization: Bearer $API_KEY" \
+      --header 'Content-Type: application/json' \
+      --data-raw '{
+        "customer": {
+          "external_id": "customer_example",
+          "name": "Hooli",
+          "email": "billing@hooli.com",
+          "payment_provider": "whop",
+          "payment_provider_code": "whop_prod",
+          "sync_with_provider": true
+        }
+      }'
+    ```
+  </Tab>
+</Tabs>
+
+Whop creates the member only when your customer saves a payment method. Until then, the customer has no Whop member ID in Lago and can't be charged automatically.
+
+### Existing customer
+
+If the customer is already a Whop member, link them with their Whop member ID, which starts with `mber_`.
+
+<Tabs>
+  <Tab title="Dashboard">
+    When creating or editing the customer, go to **"Connect to external apps"**:
+
+    1. Click **"Add a connection"** and choose the payment category;
+    2. Select your Whop connection as the **connected account**;
+    3. Enter the **Whop member ID** in the customer ID field; and
+    4. **Disable** the option **"Create this customer in Whop automatically"**.
+
+    <Frame caption="Linking an existing Whop member">
+      <img src="/guide/payments/images/whop-customer-existing.png" alt="Customer connection form with an existing Whop member ID filled in and the automatic creation option disabled" />
+    </Frame>
+  </Tab>
+  <Tab title="API">
+    Pass the Whop member ID in `provider_customer_id` and set `sync_with_provider` to `false` ([learn more](/v2/api-reference/customers/create)).
+
+    ```bash
+    LAGO_URL="https://api.getlago.com"
+    API_KEY="__YOUR_API_KEY__"
+
+    curl --location --request POST "$LAGO_URL/api/v2/customers" \
+      --header "Authorization: Bearer $API_KEY" \
+      --header 'Content-Type: application/json' \
+      --data-raw '{
+        "customer": {
+          "external_id": "customer_example",
+          "name": "Hooli",
+          "email": "billing@hooli.com",
+          "payment_provider": "whop",
+          "payment_provider_code": "whop_prod",
+          "provider_customer_id": "mber_12345",
+          "sync_with_provider": false
+        }
+      }'
+    ```
+  </Tab>
+</Tabs>
+
+Lago uses the member's most recent valid payment method. If the member has none, Lago sends a setup checkout link instead.
+
+<Warning>
+  Linking the customer to another Whop member discards the payment methods saved under the previous one.
+</Warning>
+
+## Whop checkout: storing customer's payment method information
+
+Lago sends the setup checkout link in the [`customer.checkout_url_generated`](/api-reference/webhooks/messages#param-customer-checkout-url-generated) webhook, under `checkout_url`:
+
+```json
+{
+  "webhook_type": "customer.checkout_url_generated",
+  "object_type": "payment_provider_customer_checkout_url",
+  "payment_provider_customer_checkout_url": {
+    "lago_customer_id": "88d23508-47fd-46bb-a87e-50c50f3cb371",
+    "external_customer_id": "customer_example",
+    "payment_provider": "whop",
+    "payment_provider_code": "whop_prod",
+    "checkout_url": "https://whop.com/checkout/ch_xxxxxxxxxxxxxx/"
+  }
+}
+```
+
+Forward the link to your customer. Once they save a payment method, Lago:
+
+1. Links the customer to their Whop member;
+2. Sets the payment method as the customer's default; and
+3. Sends a [`customer.payment_provider_created`](/api-reference/webhooks/messages#param-customer-payment-provider-created) webhook the first time the customer is linked.
+
+<Warning>
+  Lago sends the link by webhook only. Without a webhook endpoint in Lago, no link is generated: [request one on demand](#regenerate-checkout-link-on-demand) instead.
+</Warning>
+
+## Regenerate checkout link on demand
+
+If your end customer has not completed the checkout, or wants to change their saved payment method, generate a new link with the dedicated [endpoint](/v2/api-reference/customers/checkout-url).
+
+```bash
 LAGO_URL="https://api.getlago.com"
 API_KEY="__YOUR_API_KEY__"
 
-curl --location --request PUT "$LAGO_URL/api/v2/customers/{external_customer_id}" \
-  --header "Authorization: Bearer $API_KEY" \
-  --header "Content-Type: application/json" \
-  --data '{
-    "customer": {
-      "payment_provider": "whop",
-      "payment_provider_code": "__YOUR_CONNECTION_CODE__",
-      "sync_with_provider": true
-    }
-  }'
-```
-
-To connect an existing Whop member instead, replace `sync_with_provider` with `"provider_customer_id": "__WHOP_MEMBER_ID__"`.
-
-To get a new setup checkout link at any time, call this [endpoint](/v2/api-reference/customers/checkout-url):
-
-```bash Request
-curl --location --request POST "$LAGO_URL/api/v2/customers/{external_customer_id}/checkout_url" \
+curl --location --request POST "$LAGO_URL/api/v2/customers/customer_example/checkout_url" \
   --header "Authorization: Bearer $API_KEY"
 ```
 
-Only the latest setup checkout link connects a payment method: Lago deletes the previous one when it creates a new one.
+The new link is returned in the endpoint response, not through a webhook message.
 
-## Collect payments via Whop
+<Info>
+  Only the latest setup checkout link connects a payment method. Lago deletes the previous one when it creates a new one.
+</Info>
 
-### Automatic payments
+## Automatic payments
 
-When Lago finalizes an invoice for a customer with a saved Whop payment method, it charges that payment method automatically, in the currency of the invoice. Lago sends the amount as tax-inclusive, so Whop charges the invoice total without adding tax on top.
+When Lago finalizes an invoice for a customer with a saved Whop payment method, it charges that payment method in the currency of the invoice. The amount is sent as tax-inclusive, so Whop charges the invoice total without adding tax on top.
 
-A payment that needs the customer to authenticate, such as a 3D Secure check, cannot complete without them. Lago marks it as failed, and you can send the customer a checkout link instead.
+Lago updates the payment and the invoice from Whop's status:
 
-### Generate a checkout link
+| Outcome in Whop | Lago payment status | Lago invoice payment status |
+|---|---|---|
+| Paid | `succeeded` | `succeeded` |
+| Still being processed | `processing` | `pending` |
+| Declined, blocked or canceled | `failed` | `failed` |
+| Authentication required, such as 3D Secure | `failed` | `failed` |
 
-Generate a checkout link for an invoice by calling this [endpoint](/v2/api-reference/invoices/payment-url):
+If a webhook from Whop never arrives, Lago reads the status from Whop's API. An hourly check covers payments that have been processing for more than 30 minutes.
 
-```bash Request
-curl --location --request POST "$LAGO_URL/api/v2/invoices/{lago_id}/payment_url" \
+The payment page in Lago links to the same payment in the Whop dashboard.
+
+### Payments requiring validation
+
+An automatic payment that needs the customer to authenticate can't complete without them. Lago marks it as failed. Send the customer a [checkout link](#invoice-checkout-links) so they can pay and authenticate.
+
+### Failed payments
+
+Before recording a payment as failed, Lago voids it in Whop when Whop allows it, so that a declined payment is not collected later. You can then [retry the payment](/v2/guide/payments/payment-retries) or send a checkout link.
+
+## Invoice checkout links
+
+A customer linked to a Whop connection can pay an invoice through a checkout link, even without a saved payment method. Generate the link with this [endpoint](/v2/api-reference/invoices/payment-url):
+
+```bash
+LAGO_URL="https://api.getlago.com"
+API_KEY="__YOUR_API_KEY__"
+INVOICE_ID="__YOUR_INVOICE_ID__"
+
+curl --location --request POST "$LAGO_URL/api/v2/invoices/$INVOICE_ID/payment_url" \
   --header "Authorization: Bearer $API_KEY"
 ```
 
-```json Response
+```json
 {
   "payment_url": {
-    "lago_customer_id": "1a901a90-1a90-1a90-1a90-1a901a901a90",
+    "lago_customer_id": "88d23508-47fd-46bb-a87e-50c50f3cb371",
     "external_customer_id": "customer_example",
     "payment_provider": "whop",
     "lago_invoice_id": "1e501a90-938d-1a90-1a90-1a901a901a80",
@@ -123,18 +277,102 @@ curl --location --request POST "$LAGO_URL/api/v2/invoices/{lago_id}/payment_url"
 }
 ```
 
-Forward the checkout link to your customer. The checkout charges the invoice currency, whatever the customer's location, so the payment always matches the invoice. Once the payment is processed, Lago updates the invoice payment status.
+The customer pays in the invoice currency, whatever their location. Once the payment is processed, Lago updates the invoice payment status.
 
-The payment requests Lago sends for overdue invoices also use a Whop checkout link.
+Lago returns the same link for 24 hours. After that, a new request creates a new link and deletes the previous one.
+
+<Info>
+  Paying through an invoice checkout link does not save the payment method for later invoices. Use the [setup checkout link](#whop-checkout-storing-customer’s-payment-method-information) for that.
+</Info>
+
+### Payment requests
+
+[Payment requests](/guide/dunning/manual-dunning) for overdue invoices also use a Whop checkout link.
+
+<Warning>
+  Lago does not delete earlier payment request links, so they stay payable. If a customer pays twice, Lago records the second payment and reports it as a [`duplicate_payment`](#payment-mismatches).
+</Warning>
+
+### Payment mismatches
+
+Lago compares what Whop collected through a checkout link with what is owed. When they differ, it sends an [`invoice.payment_failure`](/api-reference/webhooks/messages#param-invoice-payment-failure) or [`payment_request.payment_failure`](/api-reference/webhooks/messages#param-payment-request-payment-failure) webhook with one of these error codes:
+
+| Error code | What happened | What Lago does |
+|---|---|---|
+| `currency_mismatch` | The payment is in another currency | Does not record the payment |
+| `amount_mismatch` | The payment is lower than the amount owed | Does not record the payment |
+| `overpayment` | The payment is higher than the amount owed | Settles the invoice or payment request for the amount owed |
+| `duplicate_payment` | The invoice or payment request was already settled | Records the payment and leaves the invoice or payment request unchanged |
+
+<Warning>
+  In each case, Whop has collected the money. Review the payment in the Whop dashboard and refund the customer if needed.
+</Warning>
 
 ## Refunds
 
-When you issue a credit note with a refund on an invoice paid through Whop, Lago refunds that amount on the Whop payment and updates the refund status with Whop's events. If Whop refuses the refund, Lago sets the credit note's refund status to `failed` and sends a [`credit_note.refund_failure`](/api-reference/webhooks/messages#param-credit-note-refund-failure) webhook with the error details.
+When you issue a [credit note](/v2/guide/invoicing/credit-notes/overview) with a refund on an invoice paid through Whop, Lago refunds that amount on the Whop payment. The credit note's refund status follows the refund in Whop.
 
-## Disputes
+If the refund fails, Lago sets the refund status to `failed` and sends a [`credit_note.refund_failure`](/api-reference/webhooks/messages#param-credit-note-refund-failure) webhook with the error details.
 
-When a customer disputes a Whop payment and the dispute is lost, Lago marks the invoices of that payment as disputed and sends the [`invoice.payment_dispute_lost`](/api-reference/webhooks/messages#param-invoice-payment-dispute-lost) webhook. Disputes that are still open or that you win do not change the invoice.
+<Info>
+  Refunds made directly in the Whop dashboard are not reflected in Lago.
+</Info>
+
+## Payment disputes
+
+When a payment dispute is **lost** in Whop, Lago marks the invoices of that payment as disputed lost. It fills their `payment_dispute_lost_at` field and sends the [`invoice.payment_dispute_lost`](/api-reference/webhooks/messages#param-invoice-payment-dispute-lost) webhook. After that update:
+
+- The invoice becomes non-voidable;
+- The invoice is no longer overdue; and
+- Generating a credit note is possible; however, refunding the payment back to the original payment method is not permitted.
+
+A dispute that Whop reports as prevented counts as lost, because the customer already has their money back. Disputes that are still open or that you win do not change the invoice.
+
+## Metadata on Whop objects
+
+When Lago creates payments, checkout links and refunds in Whop, it attaches metadata that identifies the corresponding Lago records. Use these keys to reconcile Whop activity against Lago.
+
+### Automatic payments
+
+| Metadata key | Description |
+|---|---|
+| `lago_payment_id` | Lago payment ID |
+| `lago_payable_id` | ID of the paid object (an invoice or a payment request) |
+| `lago_payable_type` | `Invoice` or `PaymentRequest` |
+| `lago_customer_id` | Lago customer ID |
+| `lago_organization_id` | Lago organization ID |
+| `lago_payment_provider_id` | ID of the Whop connection in Lago |
+| `lago_reference` | Payment reference, with the invoice number for an invoice |
+| `lago_invoice_id` | Lago invoice ID (invoices only) |
+| `invoice_issuing_date` | Invoice issuing date, ISO 8601 (invoices only) |
+| `invoice_type` | Invoice type, for example `subscription` or `one_off` (invoices only) |
+
+### Invoice and payment request checkout links
+
+| Metadata key | Description |
+|---|---|
+| `lago_payable_id` | ID of the object to pay (an invoice or a payment request) |
+| `lago_payable_type` | `Invoice` or `PaymentRequest` |
+| `lago_customer_id` | Lago customer ID |
+| `lago_organization_id` | Lago organization ID |
+| `lago_payment_provider_id` | ID of the Whop connection in Lago |
+
+### Refunds
+
+| Metadata key | Description |
+|---|---|
+| `lago_credit_note_id` | Lago credit note ID |
+| `lago_invoice_id` | Lago invoice ID the refund relates to |
+| `lago_payment_provider_id` | ID of the Whop connection in Lago |
 
 ## Errors
 
-If Whop returns an error while Lago sets up a customer, for example an API key that lacks a permission, Lago sends a [`customer.payment_provider_error`](/api-reference/webhooks/messages#param-customer-payment-provider-error) webhook with the error details.
+Lago reports errors returned by Whop through webhooks:
+
+| Webhook | When Lago sends it |
+|---|---|
+| [`payment_provider.error`](/api-reference/webhooks/messages#param-payment-provider-error) | Whop refuses the registration of the Lago webhook endpoint |
+| [`customer.payment_provider_error`](/api-reference/webhooks/messages#param-customer-payment-provider-error) | Whop refuses a setup checkout link, or the lookup of a member's payment methods |
+| [`invoice.payment_failure`](/api-reference/webhooks/messages#param-invoice-payment-failure) | Whop refuses to create a charge or an invoice checkout link, or a [mismatch](#payment-mismatches) is found |
+| [`payment_request.payment_failure`](/api-reference/webhooks/messages#param-payment-request-payment-failure) | Same as above, for a payment request |
+| [`credit_note.refund_failure`](/api-reference/webhooks/messages#param-credit-note-refund-failure) | Whop refuses a refund, or the refund fails |
