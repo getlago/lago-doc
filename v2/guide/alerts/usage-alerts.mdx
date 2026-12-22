@@ -10,6 +10,8 @@ Usage alerts notify you when a Contract's usage or spend crosses thresholds you 
 2. Warn customers whose usage is climbing fast, before it reaches their bill; or
 3. Stop serving usage when a customer reaches the limit you defined for them.
 
+This page covers alerts on the current billing period. To measure usage since the start of the Contract, see [lifetime usage alerts](/v2/guide/alerts/lifetime-usage-alerts).
+
 <Info>
   Usage alerts on Contracts are a **premium** feature, in beta. Contact the Lago team to enable them on your organization.
 </Info>
@@ -89,7 +91,7 @@ Usage alerts notify you when a Contract's usage or spend crosses thresholds you 
     ```
     </CodeGroup>
 
-    You can also [list](/v2/api-reference/contract-alerts/list), [retrieve](/v2/api-reference/contract-alerts/retrieve), [update](/v2/api-reference/contract-alerts/update) and [delete](/v2/api-reference/contract-alerts/delete) alerts. An update accepts `name` and `thresholds` only. The `code`, `alert_type` and `scope` cannot change. See the [contract alert object](/v2/api-reference/contract-alerts/object) for every field.
+    You can also [list](/v2/api-reference/contract-alerts/list), [retrieve](/v2/api-reference/contract-alerts/retrieve), [update](/v2/api-reference/contract-alerts/update) and [delete](/v2/api-reference/contract-alerts/delete) alerts. An update accepts `name` and `thresholds` only. The `code`, `alert_type`, `scope` and `window` cannot change. See the [contract alert object](/v2/api-reference/contract-alerts/object) for every field.
   </Tab>
 </Tabs>
 
@@ -140,6 +142,7 @@ Listen for the `alert.triggered` webhook. It names the alert, the Contract evalu
     "current_value": "752000.0",
     "previous_value": "452000.0",
     "scope": [],
+    "window": { "type": "contract_interval" },
     "crossed_thresholds": [
       { "code": "hard", "value": "500000.0", "recurring": false },
       { "code": null, "value": "750000.0", "recurring": true }
@@ -170,6 +173,7 @@ Thresholds that opt in with `notify_on: ["triggered", "resolved"]` send `alert.r
     "current_value": "452000.0",
     "previous_value": "612000.0",
     "scope": [],
+    "window": { "type": "contract_interval" },
     "recovered_thresholds": [
       { "code": "hard", "value": "500000.0", "recurring": false }
     ],
@@ -189,5 +193,5 @@ Thresholds that opt in with `notify_on: ["triggered", "resolved"]` send `alert.r
 
 ## Limitations
 - An alert is evaluated after new events or after it is created or updated, close to real time. Its first evaluation sends `alert.triggered` for every threshold already passed;
-- Each alert `code` must be unique per Contract, and only one alert per type and scope can exist on a Contract; and
+- Each alert `code` must be unique per Contract, and only one alert per type, scope and window can exist on a Contract; and
 - The API key needs the `alert` permission.

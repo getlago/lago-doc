@@ -1,0 +1,206 @@
+---
+title: "Lifetime usage alerts"
+description: "Lifetime usage alerts monitor a Contract's usage and spend since it started, across billing periods, and fire a webhook when it crosses thresholds you define."
+keywords: ["Lago", "Contract", "alerts", "lifetime usage", "usage alerts", "thresholds", "webhooks"]
+---
+
+## Overview
+Lifetime usage alerts notify you when the usage or spend accumulated since the start of a Contract crosses thresholds you define. The value does not reset between billing periods. Common use cases:
+1. Track consumption against a total budget or commitment that spans several billing periods;
+2. Cap the usage of a trial or proof of concept; or
+3. Reach out to a customer when their total spend passes a milestone.
+
+To measure the current billing period only, use a [usage alert](/v2/guide/alerts/usage-alerts) with the default window.
+
+<Info>
+  Usage alerts on Contracts are a **premium** feature, in beta. Contact the Lago team to enable them on your organization.
+</Info>
+
+## Create a lifetime alert
+<Tabs>
+  <Tab title="Dashboard">
+    An alert is tied to a specific Contract. You can create one on a `pending` or `active` Contract:
+
+    1. Open the Contract and select **Alerts** in its overview;
+    2. Click **Create alert**;
+    3. Enter a name and a code for the alert;
+    4. Select the alert type, **Usage units** or **Usage amount**;
+    5. In **Include**, select a product, and optionally one of its product filters. A usage amount alert can also cover every product;
+    6. In **Alert window**, set **Window type** to **Lifetime**;
+    7. Set the thresholds and their codes;
+    8. Optionally, set **Notify when resolved** to **True** on a threshold to also receive `alert.resolved`;
+    9. Optionally, turn on **Recurring alert after last threshold**; and
+    10. Click **Create alert** to confirm.
+  </Tab>
+  <Tab title="API">
+    An alert is tied to a Contract's `external_id`. [Create one](/v2/api-reference/contract-alerts/create) on a `pending` or `active` Contract, with `window.type` set to `lifetime`.
+
+    <CodeGroup>
+    ```bash Lifetime spend on the whole Contract
+    LAGO_URL="https://api.getlago.com"
+    API_KEY="__YOUR_API_KEY__"
+
+    curl --location --request POST "$LAGO_URL/api/v2/contracts/:external_id/alerts" \
+      --header "Authorization: Bearer $API_KEY" \
+      --header 'Content-Type: application/json' \
+      --data-raw '{
+        "alert": {
+          "alert_type": "usage_amount",
+          "code": "lifetime_spend",
+          "name": "Lifetime spend",
+          "scope": [],
+          "window": { "type": "lifetime" },
+          "thresholds": [
+            { "code": "soft", "value": "5000000" },
+            { "code": "hard", "value": "10000000", "notify_on": ["triggered", "resolved"] },
+            { "value": "2500000", "recurring": true }
+          ]
+        }
+      }'
+    ```
+
+    ```bash Lifetime units of a product filter
+    LAGO_URL="https://api.getlago.com"
+    API_KEY="__YOUR_API_KEY__"
+
+    curl --location --request POST "$LAGO_URL/api/v2/contracts/:external_id/alerts" \
+      --header "Authorization: Bearer $API_KEY" \
+      --header 'Content-Type: application/json' \
+      --data-raw '{
+        "alert": {
+          "alert_type": "usage_units",
+          "code": "lifetime_opus_tokens",
+          "name": "Lifetime Opus tokens",
+          "scope": [
+            { "type": "contract", "product_code": "llm_tokens", "product_filter_codes": ["opus"] }
+          ],
+          "window": { "type": "lifetime" },
+          "thresholds": [
+            { "code": "warn", "value": "10000000", "notify_on": ["triggered", "resolved"] },
+            { "value": "5000000", "recurring": true }
+          ]
+        }
+      }'
+    ```
+    </CodeGroup>
+
+    The `window` cannot change after creation. To switch an alert to another window, create a new one. See the [contract alert object](/v2/api-reference/contract-alerts/object) for every field.
+  </Tab>
+</Tabs>
+
+## Alert window
+The `window` sets the period of usage that the alert measures.
+
+| `window.type` | What the alert measures |
+| --- | --- |
+| `contract_interval` | The current [billing period](/v2/guide/alerts/usage-alerts#billing-period) of each Rate Card. This is the default when `window` is omitted or `null`. |
+| `lifetime` | Every billing period since the Contract started. |
+
+One scope can have an alert on each window. For example, a monthly spend alert and a lifetime spend alert can both cover the whole Contract.
+
+## Alert types
+- **Usage amount** (`usage_amount`): the amount of the usage in scope since the start of the Contract, before taxes. Values are in cents of the Contract currency, so `"5000000"` is 50,000.00.
+- **Usage units** (`usage_units`): the number of units in scope since the start of the Contract. A units alert needs a product in its `scope`.
+
+The [scope](/v2/guide/alerts/usage-alerts#scope) works the same way on both windows.
+
+## Lifetime value
+The lifetime value combines what was billed for closed billing periods with the usage of the current one. True-up fees are not counted.
+
+Amounts always add up. Units depend on the [aggregation](/v2/guide/billable-metrics/aggregation-types/overview) of the product's billable metric:
+
+| Billable metric | Lifetime units |
+| --- | --- |
+| Count, sum | Sum of every period |
+| Max | Highest period |
+| Latest | Last period with events |
+| Weighted sum | Every period, weighted by its number of days relative to the current period |
+| [Recurring](/v2/guide/billable-metrics/recurring-vs-metered) count unique or sum | Current period only, as it already carries earlier usage |
+| Non-recurring count unique | Not supported. Use a `usage_amount` alert. |
+
+With `with_product_filters`, the product's own Rate Card and each of its filters are computed separately, then added up.
+
+## Thresholds
+[Thresholds](/v2/guide/alerts/usage-alerts#thresholds) follow the same rules on both windows. As a lifetime value does not reset, a threshold triggers again only if the value drops below it and crosses it again. Add a `recurring` threshold to keep being notified as usage grows.
+
+## Billing period renewal
+When a billing period ends, lifetime alerts on the Contract wait until that period is billed. They are then evaluated without waiting for a new event. Usage sent in between can trigger an alert later than usual.
+
+A renewal does not reset the value, and does not send `alert.resolved`.
+
+## Alert notifications
+Listen for the `alert.triggered` webhook. It has the same payload as other Contract alerts, with `window.type` set to `lifetime`.
+
+```json
+{
+  "webhook_type": "alert.triggered",
+  "object_type": "triggered_alert",
+  "organization_id": "1a901a90-1a90-1a90-1a90-1a901a901a90",
+  "triggered_alert": {
+    "lago_id": "7c1f0d52-3b7e-4c55-9a53-0d2f6a1c8e41",
+    "lago_alert_id": "d2b8a1f4-6f0e-4d0b-8f5c-2f7f0c9b1e63",
+    "alert_code": "lifetime_spend",
+    "alert_name": "Lifetime spend",
+    "alert_type": "usage_amount",
+    "currency": "USD",
+    "lago_contract_id": "889abf77-8947-4fc5-9501-03b4c5ff4add",
+    "external_contract_id": "contract_8832",
+    "external_customer_id": "hooli_1234",
+    "current_value": "10120000.0",
+    "previous_value": "9860000.0",
+    "scope": [],
+    "window": { "type": "lifetime" },
+    "crossed_thresholds": [
+      { "code": "hard", "value": "10000000.0", "recurring": false }
+    ],
+    "triggered_at": "2026-12-22T16:13:42Z"
+  }
+}
+```
+
+## Alert resolution
+Thresholds that opt in with `notify_on: ["triggered", "resolved"]` send `alert.resolved` when the value is back below them, or when an update raises or removes them. The `reason` is `recovered`, `threshold_updated` or `threshold_removed`.
+
+Voiding an invoice removes its usage from the lifetime value, so it can resolve an alert with the reason `recovered`.
+
+```json
+{
+  "webhook_type": "alert.resolved",
+  "object_type": "resolved_alert",
+  "organization_id": "1a901a90-1a90-1a90-1a90-1a901a901a90",
+  "resolved_alert": {
+    "lago_id": "b54e9c0a-2d7a-4f86-9b1d-5e3c7a8f2d10",
+    "lago_alert_id": "d2b8a1f4-6f0e-4d0b-8f5c-2f7f0c9b1e63",
+    "alert_code": "lifetime_spend",
+    "alert_name": "Lifetime spend",
+    "alert_type": "usage_amount",
+    "currency": "USD",
+    "lago_contract_id": "889abf77-8947-4fc5-9501-03b4c5ff4add",
+    "external_contract_id": "contract_8832",
+    "external_customer_id": "hooli_1234",
+    "current_value": "9410000.0",
+    "previous_value": "10120000.0",
+    "scope": [],
+    "window": { "type": "lifetime" },
+    "recovered_thresholds": [
+      { "code": "hard", "value": "10000000.0", "recurring": false }
+    ],
+    "in_alarm_thresholds": ["soft"],
+    "fully_resolved": false,
+    "reason": "recovered",
+    "resolved_at": "2026-12-23T09:11:42Z"
+  }
+}
+```
+
+## Contract lifecycle
+- Only the `active` Contract is evaluated. Alerts created on a `pending` Contract are evaluated once it is active.
+- The lifetime value follows the Contract's `external_id`. A new Contract created with the same `external_id` starts from the usage billed on the earlier ones.
+- When the Contract is terminated, its alerts stop being evaluated and stay readable.
+
+## Limitations
+- A `usage_units` alert cannot use the `lifetime` window on a product whose billable metric is a non-recurring count unique. The API returns a `422` error with `value_is_invalid` on `window.type`;
+- A `usage_amount` alert is skipped while its scope includes usage billed in another currency than the Contract's. This can happen when an earlier Contract with the same `external_id` used another currency;
+- Deleting or refreshing a draft invoice updates the value at the next evaluation, usually after the Contract's next event;
+- Each alert `code` must be unique per Contract, and only one alert per type, scope and window can exist on a Contract; and
+- The API key needs the `alert` permission.
