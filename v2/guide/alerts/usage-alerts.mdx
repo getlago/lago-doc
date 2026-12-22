@@ -24,10 +24,11 @@ Usage alerts notify you when a Contract's usage or spend crosses thresholds you 
     3. Enter a name and a code for the alert;
     4. Select the alert type, **Usage units** or **Usage amount**;
     5. In **Include**, select a product, and optionally one of its product filters. A usage amount alert can also cover every product;
-    6. Set the thresholds and their codes;
-    7. Optionally, set **Notify when resolved** to **True** on a threshold to also receive `alert.resolved`;
-    8. Optionally, turn on **Recurring alert after last threshold**; and
-    9. Click **Create alert** to confirm.
+    6. In **Alert window**, set **Window type** to **Billing periods** or **Lifetime**;
+    7. Set the thresholds and their codes;
+    8. Optionally, set **Notify when resolved** to **True** on a threshold to also receive `alert.resolved`;
+    9. Optionally, turn on **Recurring alert after last threshold**; and
+    10. Click **Create alert** to confirm.
 
     <Frame caption="Create an alert on a Contract">
       <img src="/v2/guide/alerts/images/create-contract-alert.webp" alt="The Create an alert on contract form, with a usage units alert on the LLM tokens product and a 1,000,000 units threshold" />
@@ -43,7 +44,7 @@ Usage alerts notify you when a Contract's usage or spend crosses thresholds you 
     An alert is tied to a Contract's `external_id`. You can [create one](/v2/api-reference/contract-alerts/create) on a `pending` or `active` Contract.
 
     <CodeGroup>
-    ```bash Spend on the whole Contract
+    ```bash Spend per billing period
     LAGO_URL="https://api.getlago.com"
     API_KEY="__YOUR_API_KEY__"
 
@@ -56,10 +57,34 @@ Usage alerts notify you when a Contract's usage or spend crosses thresholds you 
           "code": "monthly_spend",
           "name": "Monthly spend",
           "scope": [],
+          "window": { "type": "contract_interval" },
           "thresholds": [
             { "code": "soft", "value": "100000" },
             { "code": "hard", "value": "500000", "notify_on": ["triggered", "resolved"] },
             { "value": "250000", "recurring": true }
+          ]
+        }
+      }'
+    ```
+
+    ```bash Lifetime spend
+    LAGO_URL="https://api.getlago.com"
+    API_KEY="__YOUR_API_KEY__"
+
+    curl --location --request POST "$LAGO_URL/api/v2/contracts/:external_id/alerts" \
+      --header "Authorization: Bearer $API_KEY" \
+      --header 'Content-Type: application/json' \
+      --data-raw '{
+        "alert": {
+          "alert_type": "usage_amount",
+          "code": "lifetime_spend",
+          "name": "Lifetime spend",
+          "scope": [],
+          "window": { "type": "lifetime" },
+          "thresholds": [
+            { "code": "soft", "value": "5000000" },
+            { "code": "hard", "value": "10000000", "notify_on": ["triggered", "resolved"] },
+            { "value": "2500000", "recurring": true }
           ]
         }
       }'
@@ -89,13 +114,13 @@ Usage alerts notify you when a Contract's usage or spend crosses thresholds you 
     ```
     </CodeGroup>
 
-    You can also [list](/v2/api-reference/contract-alerts/list), [retrieve](/v2/api-reference/contract-alerts/retrieve), [update](/v2/api-reference/contract-alerts/update) and [delete](/v2/api-reference/contract-alerts/delete) alerts. An update accepts `name` and `thresholds` only. The `code`, `alert_type` and `scope` cannot change. See the [contract alert object](/v2/api-reference/contract-alerts/object) for every field.
+    You can also [list](/v2/api-reference/contract-alerts/list), [retrieve](/v2/api-reference/contract-alerts/retrieve), [update](/v2/api-reference/contract-alerts/update) and [delete](/v2/api-reference/contract-alerts/delete) alerts. An update accepts `name` and `thresholds` only. The `code`, `alert_type`, `scope` and `window` cannot change. See the [contract alert object](/v2/api-reference/contract-alerts/object) for every field.
   </Tab>
 </Tabs>
 
 ## Alert types
-- **Usage amount** (`usage_amount`): the amount of the usage in scope for the current billing period, before taxes. Values are in cents of the Contract currency, so `"100000"` is 1,000.00.
-- **Usage units** (`usage_units`): the number of units in scope for the current billing period. A units alert needs a product in its `scope`.
+- **Usage amount** (`usage_amount`): the amount of the usage in scope over the alert's [window](#window), before taxes. Values are in cents of the Contract currency, so `"100000"` is 1,000.00.
+- **Usage units** (`usage_units`): the number of units in scope over the alert's [window](#window). A units alert needs a product in its `scope`.
 
 ## Scope
 The `scope` sets which usage the alert measures. It takes one entry at most.
@@ -114,10 +139,36 @@ The product, and the filter if any, must be priced on the Contract. A fixed prod
 - One threshold can be `recurring`. It repeats every `value` above the highest non-recurring threshold.
 - Each threshold notifies on `triggered`. Add `resolved` to `notify_on` to also be notified when the value goes back below it. A threshold that opts in needs a `code`.
 
-## Billing period
+## Window
+The `window` sets the period of usage that the alert measures. One scope can have an alert on each window.
+
+| `window.type` | What the alert measures |
+| --- | --- |
+| `contract_interval` | The current [billing period](#billing-period) of each Rate Card. This is the default when `window` is omitted or `null`. |
+| `lifetime` | The usage since the Contract started, across billing periods. See [lifetime](#lifetime). |
+
+### Billing period
 Each Rate Card is measured on its own current billing period, so the Rate Cards of one Contract can reset on different dates. When a Rate Card's period restarts, its usage leaves the alert's value and its thresholds can trigger again. This also happens when a new [rate](/v2/guide/rate-cards/rates) takes effect during the period. A restart never sends `alert.resolved`.
 
 Usage on a [recurring billable metric](/v2/guide/billable-metrics/recurring-vs-metered) never resets.
+
+### Lifetime
+A lifetime alert adds what was billed for closed billing periods to the usage of the current one. True-up fees are not counted. The value never resets, so a threshold triggers again only if the value drops below it and crosses it again.
+
+Amounts always add up. Units depend on the [aggregation](/v2/guide/billable-metrics/aggregation-types/overview) of the product's billable metric:
+
+| Billable metric | Lifetime units |
+| --- | --- |
+| Count, sum | Sum of every period |
+| Max | Highest period |
+| Latest | Last period with events |
+| Weighted sum | Every period, weighted by its number of days relative to the current period |
+| [Recurring](/v2/guide/billable-metrics/recurring-vs-metered) count unique or sum | Current period only, as it already carries earlier usage |
+| Non-recurring count unique | Not supported. Use a `usage_amount` alert. |
+
+When a billing period ends, lifetime alerts on the Contract wait until that period is billed, then are evaluated without a new event. A renewal never sends `alert.resolved`. Voiding an invoice removes its usage from the value, so it can send `alert.resolved` with the reason `recovered`.
+
+The value follows the Contract's `external_id`. A new Contract created with the same `external_id` starts from the usage billed on the earlier ones. A lifetime `usage_amount` alert is skipped while its scope includes usage billed in another currency than the Contract's.
 
 ## Alert notifications
 Listen for the `alert.triggered` webhook. It names the alert, the Contract evaluated, the value that crossed the line, and every threshold crossed. `currency` is set on `usage_amount` alerts and `null` on `usage_units` alerts.
@@ -140,6 +191,7 @@ Listen for the `alert.triggered` webhook. It names the alert, the Contract evalu
     "current_value": "752000.0",
     "previous_value": "452000.0",
     "scope": [],
+    "window": { "type": "contract_interval" },
     "crossed_thresholds": [
       { "code": "hard", "value": "500000.0", "recurring": false },
       { "code": null, "value": "750000.0", "recurring": true }
@@ -170,6 +222,7 @@ Thresholds that opt in with `notify_on: ["triggered", "resolved"]` send `alert.r
     "current_value": "452000.0",
     "previous_value": "612000.0",
     "scope": [],
+    "window": { "type": "contract_interval" },
     "recovered_thresholds": [
       { "code": "hard", "value": "500000.0", "recurring": false }
     ],
@@ -189,5 +242,5 @@ Thresholds that opt in with `notify_on: ["triggered", "resolved"]` send `alert.r
 
 ## Limitations
 - An alert is evaluated after new events or after it is created or updated, close to real time. Its first evaluation sends `alert.triggered` for every threshold already passed;
-- Each alert `code` must be unique per Contract, and only one alert per type and scope can exist on a Contract; and
+- Each alert `code` must be unique per Contract, and only one alert per type, scope and window can exist on a Contract; and
 - The API key needs the `alert` permission.
