@@ -113,6 +113,15 @@ For a worked example of the ongoing balance and settled credits, [follow usage t
 
 Read these values with the [retrieve a wallet API](/api-reference/wallets/get-specific). Use [ongoing-balance alerts](/guide/alerts/credits-consumption-alerts#alert-types) for low-balance notifications and your application's access controls to decide whether to accept another request.
 
+## Verify usage, a failed top-up, and the invoice
+
+Use a test customer with a USD wallet and a monthly subscription with a metered charge billed in arrears. This example assumes one credit equals \$1, no base fee or tax, and \$12 of metered usage.
+
+1. Grant 100 credits and [retrieve the wallet](/api-reference/wallets/get-specific). Check that `balance_cents` and `ongoing_balance_cents` are both `10000`.
+2. [Send usage](/guide/events/ingesting-usage) worth \$12. After the wallet refreshes, retrieve it again. `ongoing_balance_cents` should be `8800` and `balance_cents` should still be `10000`.
+3. In your payment provider's test environment, [create a paid top-up](/api-reference/wallets/top-up) for 25 credits with [invoicing after successful payment](#invoicing-after-successful-payment-option) turned off. Simulate a failed payment. [Retrieve the transaction](/api-reference/wallets/get-specific-transaction) and confirm `status` is `failed`. Retrieve the wallet and verify that neither balance increased.
+4. Once the subscription invoice is finalized, [retrieve the invoice](/api-reference/invoices/get-specific). Check that `sub_total_including_taxes_amount_cents` and `prepaid_credit_amount_cents` are both `1200`, and `total_amount_cents` is `0`. The wallet's `balance_cents` is now `8800`. [List wallet transactions](/api-reference/wallets/get-all-transactions) to confirm the settled outbound transaction references that invoice via `lago_invoice_id`.
+
 ## Application scope
 
 Prepaid credits settled in a wallet are applied to upcoming **subscription invoices**. They are deducted from the post-tax subtotal, after any credit notes have been applied.
