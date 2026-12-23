@@ -166,14 +166,14 @@ Note the following:
 - Usage already billed (progressive billing), coupons and prepaid credits are each sent as a separate negative line: "Usage already billed", "Coupons" and "Prepaid credit";
 - Credit note credits are applied from their QuickBooks credit memo, see [credit notes](#credit-notes-synchronization);
 - The total tax is sent on the mapped tax code, see [how taxes reach QuickBooks](#how-taxes-reach-quickbooks); and
-- The Lago invoice number becomes the QuickBooks invoice number.
+- The Lago invoice number becomes the QuickBooks invoice number, without its dashes when it is over 21 characters.
 
 Once the invoice is created in QuickBooks, the Lago invoice view shows a direct link to it.
 
 **Here is the list of fields synced to QuickBooks:**
 | Lago | QuickBooks |
 | --- | --- |
-| invoice.number | DocNumber |
+| invoice.number | DocNumber (see invoice numbers below), CustomerMemo (`Invoice <number>`) |
 | invoice.currency | CurrencyRef |
 | invoice.issuing_date | TxnDate |
 | invoice.payment_due_date | DueDate |
@@ -182,9 +182,9 @@ Once the invoice is created in QuickBooks, the Lago invoice view shows a direct 
 | invoice.fee.amount_cents | Amount |
 | invoice.taxes_amount_cents | TxnTaxDetail.TotalTax |
 
-<Info>
-QuickBooks caps document numbers at 21 characters. Lago refuses to sync an invoice whose number is longer, with the error `document_number_too_long`.
-</Info>
+<Note>
+**Invoice numbers.** QuickBooks caps document numbers at 21 characters. When a Lago invoice number is longer, Lago sends it without its dashes: `ABC-1234-202612-100001` becomes `ABC1234202612100001`. If it is still too long, Lago sends no number: QuickBooks numbers the invoice itself, or leaves the number empty if **Custom transaction numbers** is on (**Settings > Sales > Sales form content**). Either way, every invoice carries `Invoice <number>` in its customer memo, with the exact Lago number, so you can reconcile it with Lago.
+</Note>
 
 ## Credit notes synchronization
 If a Lago customer is linked to a QuickBooks customer, Lago syncs each finalized credit note in real time. A credit note can split its amount between credit, refund and offset. Each part becomes the QuickBooks transaction that matches it:
@@ -295,7 +295,7 @@ Whenever a sync fails, Lago notifies you through a [webhook message](/api-refere
 **Not retried, fix the cause then resync:**
 - A document QuickBooks refuses (`Validation error`, with QuickBooks' message);
 - A missing mapping (`invalid_mapping`, or `refund_account_missing` for a refund) or a tax code that is not 0% (`tax_rate_must_be_zero`, `tax_code_not_found`);
-- An invoice number that is too long (`document_number_too_long`), or a document number already used by another QuickBooks document (`number_conflict`);
+- A document number already used by another QuickBooks document (`number_conflict`);
 - An unsupported currency (`unsupported_currency`);
 - An underpaid payment request (`payment_split_mismatch`); and
 - Invoices while "Automatically apply credits" is on.
