@@ -12,10 +12,14 @@ metadata:
 
 Use this skill when a task involves Lago billing architecture, API integration, usage-event ingestion, pricing configuration, customer and subscription management, invoicing, payments, entitlements, prepaid credits, or billing operations.
 
+## Choose the billing API first
+
+For a new integration, start with [Contracts v2 (beta)](https://getlago.com/docs/v2/guide/introduction/contracts-vs-subscriptions) when [access is confirmed](https://getlago.com/docs/v2/api-reference/intro#confirm-contracts-access) and v2 supports the required workflow. For existing integrations, follow the organization's billing model. Use v1 for Subscriptions and v1-only tools such as Product MCP. For Contracts use `lago v2`, a v2 SDK or the v2 REST API.
+
 ## Start with discovery
 
 1. Read the [developer portal](https://getlago.com/docs/developers.md) for the supported entry points.
-2. Use the [same-origin OpenAPI discovery profile](https://getlago.com/docs/openapi.json) for representative operations and the [complete production OpenAPI contract](https://swagger.getlago.com/openapi.yaml) for exhaustive schemas.
+2. Use the [complete v1 spec](https://swagger.getlago.com/openapi.yaml) for Subscriptions or the [complete v2 spec](https://swagger.getlago.com/openapi-v2.yaml) for Contracts. The [same-origin OpenAPI profile](https://getlago.com/docs/openapi.json) contains representative v1 operations.
 3. Read the relevant workflow guide before constructing requests. Exact API fields and current product documentation take precedence over examples or prior knowledge.
 4. Prefer the [CLI](https://getlago.com/docs/guide/lago-cli/overview.md) for engineers and agents with terminal access. Run `lago version`, connect with `lago init`, then confirm the host and organization with `lago whoami` and `lago doctor`. Use `--output json` for inspection and `--dry-run` to review a proposed write without sending it. `--mode test` is a label, not a sandbox; use an isolated organization for tests.
 5. Use an SDK or REST API in application code. Agents with HTTP access may call the API directly using the complete contract. The Lago plugin is optional.
@@ -26,17 +30,17 @@ Use this skill when a task involves Lago billing architecture, API integration, 
 - Lago Cloud REST requests use an organization API key as a Bearer credential.
 - Keep keys in server-side secret storage. Never put a production key in prompts, browser code, mobile clients, source control, or client-visible logs.
 - Set the API base URL explicitly for the target deployment:
-  - US Cloud: `https://api.getlago.com/api/v1`
-  - EU Cloud: `https://api.eu.getlago.com/api/v1`
-  - Self-hosted: the Lago API origin followed by `/api/v1`
+  - US Cloud: `https://api.getlago.com` followed by `/api/v1` or `/api/v2`
+  - EU Cloud: `https://api.eu.getlago.com` followed by `/api/v1` or `/api/v2`
+  - Self-hosted: the Lago API origin followed by `/api/v1` or `/api/v2`
 - Confirm the deployment, organization, and environment before constructing URLs or operational instructions. For the hosted Product MCP on Lago Cloud, use `https://mcp.getlago.com/mcp` (US) or `https://mcp.eu.getlago.com/mcp` (EU) with a Lago API key. For the Product MCP Docker image, pass the selected base URL through `LAGO_API_URL`.
 - Do not invent an OAuth flow, sandbox, endpoint, field, permission, price, or product limit that Lago has not published.
 
 ## Integration workflow
 
 1. Model customers with stable external identifiers from the calling system.
-2. Define billable metrics and plans before ingesting billable usage.
-3. Create subscriptions that connect customers to plans and verify their effective dates and billing cadence.
+2. For v1, set up billable metrics and a Plan with charges, then attach a Subscription and send events with `external_subscription_id`.
+3. For v2, configure Products, Rate Cards, Rates, and a Plan, then create a Contract and send events with `external_contract_id`. Verify effective dates and billing cadence before sending usage.
 4. Send usage events with a unique `transaction_id`; reuse the original transaction ID and timestamp when retrying the same logical event.
 5. Consume webhooks idempotently, tolerate retries and reordering, and retrieve current API state when the next action depends on it.
 6. Reconcile fees, invoices, credit notes, wallet balances, and payments before triggering accounting or collection workflows.

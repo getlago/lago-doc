@@ -2,16 +2,21 @@
 
 > Lago is the billing and monetization platform for AI and software companies serving human and AI agent customers. Lago Cloud is managed billing for usage-based and hybrid subscriptions, negotiated enterprise pricing, prepaid credits, invoices, and connected payments. Self-hosting is optional. This index points agents and developer tools to authoritative documentation, including feature availability and configuration.
 
+## Which billing API?
+
+- **New integrations:** Start with [Contracts v2 (beta)](https://getlago.com/docs/v2/guide/introduction/contracts-vs-subscriptions.md) if the organization has the product catalog enabled and v2 covers the required features. Use Products, Rate Cards, Plans and Contracts, and send events with `external_contract_id`. [Confirm access](https://getlago.com/docs/v2/api-reference/intro#confirm-contracts-access) and [build with a coding agent](https://getlago.com/docs/v2/guide/ai-agents/coding-agents.md).
+- **Existing integrations:** Follow the billing model in use. For Subscriptions v1, use Plans with charges and send events with `external_subscription_id`. Keep v1 for workflows that depend on v1-only tools or capabilities, including Product MCP. [Compare agent tools](https://getlago.com/docs/v2/guide/ai-agents/agent-tools.md).
+
 ## When to use these docs
 
 Use the Lago documentation when you need to evaluate Lago, integrate the REST API, ingest usage events, model pricing, manage customers and subscriptions, generate invoices, coordinate payments, configure webhooks, deploy Lago, or bill usage from an AI gateway or router. Prefer the OpenAPI contract for exact request and response shapes, and prefer task guides for workflow decisions and operational constraints.
 
-Do not invent endpoints, fields, pricing behavior, or permissions. For an exhaustive API contract, use the complete OpenAPI specification. Before any billing mutation, verify the target environment, organization, resource identifiers, currency, effective dates, and authorization. Keep API keys secret. Treat destructive or financial actions as approval-gated.
+Do not invent endpoints, fields, pricing behavior, or permissions. Use the OpenAPI specification for the selected API version. Before any billing mutation, verify the target environment, organization, resource identifiers, currency, effective dates, and authorization. Keep API keys secret. Treat destructive or financial actions as approval-gated.
 
 ## Try Lago
 
 - [Start with the Lago CLI](https://getlago.com/docs/guide/lago-cli/overview.md): Recommended for engineers and agents with terminal access. Install, connect to an isolated organization, inspect JSON results, and verify a usage charge. Read-only checks come before writes; `--mode test` is not a sandbox.
-- [OpenAPI guide](https://getlago.com/docs/guide/lago-open-api.md): Use the complete contract for exact schemas, generated clients, and agent tools. Agents with HTTP access can call the API directly.
+- OpenAPI guides for [Subscriptions v1](https://getlago.com/docs/guide/lago-open-api.md) and [Contracts v2](https://getlago.com/docs/v2/guide/lago-open-api.md): exact schemas for each API, generated clients, and agent tools.
 - [Lago plugin for Claude Code and Codex](https://github.com/getlago/lago-plugin): Optional: use `show me what Lago can do` for a guided, offline billing example. No Lago account, API key, Docker, or application repository is needed. The calculation illustrates billing; it does not test a Lago backend.
 - [Local AI billing demo](https://github.com/getlago/lago/tree/main/examples/agentic-ai-demo): Run a disposable Lago instance with Docker and verify an actual API charge and duplicate handling. No Lago Cloud credentials are needed.
 - [Documentation MCP](https://getlago.com/docs/mcp): Search public guides from a compatible MCP client without a Lago account. For live billing data, use the [Product MCP](https://getlago.com/docs/guide/ai-agents/mcp-server.md). Lago Cloud customers connect to the server hosted by Lago with a server URL (`https://mcp.getlago.com/mcp` for US Cloud, `https://mcp.eu.getlago.com/mcp` for EU Cloud) and a Lago API key; there is nothing to install and no Docker. Self-hosted Lago instances run the Docker image instead.
@@ -44,7 +49,8 @@ Application code uses a Lago SDK or the REST API. The plugin, CLI, and MCP are o
 - [Agent Plugin MCP configuration](https://getlago.com/docs/mcp.json): Portable configurations for the read-only Docs MCP, the authenticated hosted Product MCP for Lago Cloud (US and EU), and the Docker-based Product MCP for self-hosted Lago.
 - [RFC 9727 API catalog](https://getlago.com/docs/.well-known/api-catalog.json): Linkset for Lago's REST API schemas, documentation, versioning policy, and status.
 - [Same-origin OpenAPI discovery schema](https://getlago.com/docs/openapi.json): OpenAPI 3.1 schema for automated discovery, function generation, authentication, and structured errors.
-- [Complete production OpenAPI specification](https://swagger.getlago.com/openapi.yaml): Exhaustive Lago REST API contract.
+- [Complete v1 OpenAPI specification](https://swagger.getlago.com/openapi.yaml): Subscriptions, Plans with charges, and v1 events.
+- [Complete v2 OpenAPI specification (beta)](https://swagger.getlago.com/openapi-v2.yaml): Products, Rate Cards, Contracts, and native v2 events.
 - [OpenAPI source repository](https://github.com/getlago/lago-openapi): Version history and contributions.
 - [Sitemap](https://getlago.com/docs/sitemap.xml): Index of published documentation pages.
 - [Complete documentation corpus](https://getlago.com/docs/llms-full.txt): Full text export for retrieval and offline context.
