@@ -12,7 +12,7 @@ The API returns a standard HTTP status and a structured JSON body on every failu
 | --- | --- |
 | `400` | Invalid request body, pagination or expansion. Example code: `invalid_expand`. |
 | `401` | Missing or invalid API key. Code: `unauthorized`. |
-| `403` | Feature unavailable or insufficient API key permissions. Example code: `feature_unavailable`. |
+| `403` | Feature unavailable, insufficient API key permissions or [organization not active](#organization-not-active). Example code: `feature_unavailable`. |
 | `404` | Unknown resource, or a resource from another organization. Code: `resource_not_found`. |
 | `422` | Invalid fields or filters. Example code: `validation_errors`. |
 | `429` | A payment provider rate limit was exceeded. |
@@ -41,6 +41,13 @@ The API returns a standard HTTP status and a structured JSON body on every failu
 | `details[].meta` | Context such as `allowed_values`, `invalid_values`, `min`, `max`, `max_length`, `resource` or provider details. Empty when not available. |
 
 Branch on `code` and `details[].code`, not on message text. Treat unknown codes as generic failures.
+
+## Organization not active
+
+Any endpoint can return `403` with one of these codes, and an empty `details`:
+
+- `organization_inactive`: the organization is waiting for a payment method. Add one to start using the API.
+- `organization_deactivated`: Lago deactivated the organization. Every API request is refused, and events sent in the meantime are not stored. Contact [support@getlago.com](mailto:support@getlago.com). Once the organization is reactivated, send those events again.
 
 ## Payment provider rate limits
 
