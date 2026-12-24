@@ -158,7 +158,7 @@ curl --location --request GET "$LAGO_URL/api/v2/contracts/contract_example/curre
 
 Use `contract_code` when several Contracts share the `external_id`, for example `GET /contracts/contract_example/current_usage?contract_code=contract_example_2027`. Without it, an ambiguous identifier is rejected.
 
-- Pending and canceled Contracts have no current usage. Active and terminated Contracts can return usage while their billing windows remain open and the Contract has not passed its end time.
+- Draft, pending and canceled Contracts have no current usage. Active and terminated Contracts can return usage while their billing windows remain open and the Contract has not passed its end time.
 - Totals cover the open billing windows of every applied Rate Card. Because each card follows its own timeline, totals may span several future invoices.
 - Amounts are in cents of the Contract's billing `currency`.
 - The data is provisional. The billing windows are still open and new events keep accruing.
@@ -247,7 +247,7 @@ Each applied Rate Card can follow a different billing period. The combined total
 
 ### If usage is missing
 
-1. Check the Contract is `active`. Pending Contracts have no usage.
+1. Check the Contract is `active`. Draft and pending Contracts have no usage.
 2. List the events for the Contract with `GET /events?external_contract_id=contract_example`. See [List events](#list-events).
 3. Check each event's `code` matches the billable metric of the metered Product.
 4. Check event timestamps fall inside the window's `from_datetime` and `to_datetime`.

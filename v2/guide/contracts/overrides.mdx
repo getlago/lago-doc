@@ -108,7 +108,11 @@ curl --request PUT "$LAGO_URL/api/v2/contracts/contract_acme/applied_rate_cards/
   }'
 ```
 
-`amount` is a decimal string in the Rate Card's currency, not cents. For phases with other overrides, review the [update schema](/v2/api-reference/contract-rate-phases/update) and preserve the intended settings when submitting the override.
+`amount` is a decimal string in the Rate Card's currency, not cents.
+
+<Warning>
+Sending `rate_override` replaces the phase's whole override. Any field you leave out, such as `min_amount_cents`, is dropped. Send every negotiated field each time. See the [update schema](/v2/api-reference/contract-rate-phases/update).
+</Warning>
 
 Structural Rate Card settings such as `currency`, `billing_timing` and `proration` are not pricing overrides.
 
@@ -124,11 +128,11 @@ For other changes, use the relevant API reference:
 
 1. Check the customer, Plan and Contract identifiers.
 2. Confirm the start date and billing anchor.
-3. Check each applied Rate Card and fixed quantity.
+3. Check that the Contract has every expected applied Rate Card, that each one has a price, and that fixed quantities are correct.
 4. Review the phase order, durations and prices.
 5. Read back the saved overrides and confirm the Contract is still draft.
 
-Lago uses the saved settings when you publish. It does not check whether every negotiated term has been entered. Resolve failed saves or missing changes before publishing.
+Lago uses the saved settings when you publish. It does not check whether every negotiated term has been entered. A Contract with no applied Rate Cards, or with unpriced ones, can still become `active` without billing for them. Resolve failed saves or missing changes before publishing.
 
 ## Publish the Contract
 
