@@ -131,10 +131,10 @@ The Contract `code` is required by the API, and CLI v1.3.0 has no `--code` flag 
 
 ### 6. Send one event and check usage
 
-Save the original timestamp. Reuse both it and the transaction ID if you retry this event.
+Capture the timestamp with subsecond precision after creating the Contract. A whole-second timestamp can fall before its start when commands run quickly, leaving the usage at zero. Reuse both the saved timestamp and transaction ID on retry.
 
 ```bash
-event_timestamp=$(date +%s)
+event_timestamp=$(jq -nr 'now')
 lago v2 events send --external-contract-id cli_quickstart_contract \
   --code cli_quickstart_requests --transaction-id cli_quickstart_event \
   --timestamp "$event_timestamp"
@@ -144,7 +144,7 @@ lago v2 contracts current-usage cli_quickstart_contract \
 
 After event processing completes, the `cli_quickstart_requests_usd` entry in `current_usage.rate_cards` should show `units: "1"` (or an equivalent decimal) and `amount_cents: 100`: **1 request × $1 = $1**. If usage is still zero, read it again after processing. Check the metric code, the Contract and the timestamp if it remains zero.
 
-Retry only the `lago v2 events send` command above in the same shell, keeping the saved timestamp and transaction ID. Read current usage again: the quantity and amount should remain unchanged.
+Retry only the `lago v2 events send` command above in the same shell, keeping the saved timestamp and transaction ID. If the retry returns `transaction_id: value_already_exist`, the duplicate was rejected; continue to the usage check. Investigate any other error. Read current usage again: the quantity and amount should remain unchanged.
 
 This verifies the usage charge, not taxes, payment collection or the full invoice lifecycle. Continue with [your first invoice](/v2/guide/introduction/your-first-invoice) for the end-to-end billing cycle.
 
