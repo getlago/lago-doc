@@ -14,7 +14,7 @@ Use this skill when a task involves Lago billing architecture, API integration, 
 
 ## Choose the billing API first
 
-For a new integration, start with [Contracts v2 (beta)](https://getlago.com/docs/v2/guide/introduction/contracts-vs-subscriptions) when [access is confirmed](https://getlago.com/docs/v2/api-reference/intro#confirm-contracts-access) and v2 supports the required workflow. For existing integrations, follow the organization's billing model. Use v1 for Subscriptions and v1-only tools such as Product MCP. An organization with the product catalog enabled rejects v1 pricing writes, such as a Plan with charges, with `legacy_billing_disabled`. Use a separate organization for v1 workflows. For Contracts use `lago v2`, a v2 SDK or the v2 REST API.
+For a new integration, start with [Contracts v2](https://getlago.com/docs/v2/guide/introduction/contracts-vs-subscriptions) when [access is confirmed](https://getlago.com/docs/v2/api-reference/intro#confirm-contracts-access) and v2 supports the required workflow. For existing integrations, follow the organization's billing model. Use v1 for Subscriptions and v1-only tools such as Product MCP. An organization with the product catalog enabled rejects v1 pricing writes, such as a Plan with charges, with `legacy_billing_disabled`. Use a separate organization for v1 workflows. For Contracts use `lago v2`, a v2 SDK or the v2 REST API.
 
 ## Start with discovery
 
