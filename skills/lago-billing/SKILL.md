@@ -14,7 +14,7 @@ Use this skill when a task involves Lago billing architecture, API integration, 
 
 ## Choose the billing API first
 
-For a new integration, start with [Contracts v2 (beta)](https://getlago.com/docs/v2/guide/introduction/contracts-vs-subscriptions) when [access is confirmed](https://getlago.com/docs/v2/api-reference/intro#confirm-contracts-access) and v2 supports the required workflow. For existing integrations, follow the organization's billing model. Use v1 for Subscriptions and v1-only tools such as Product MCP. For Contracts use `lago v2`, a v2 SDK or the v2 REST API.
+For a new integration, start with [Contracts v2 (beta)](https://getlago.com/docs/v2/guide/introduction/contracts-vs-subscriptions) when [access is confirmed](https://getlago.com/docs/v2/api-reference/intro#confirm-contracts-access) and v2 supports the required workflow. For existing integrations, follow the organization's billing model. Use v1 for Subscriptions and v1-only tools such as Product MCP. An organization with the product catalog enabled rejects v1 pricing writes, such as a Plan with charges, with `legacy_billing_disabled`. Use a separate organization for v1 workflows. For Contracts use `lago v2`, a v2 SDK or the v2 REST API.
 
 ## Start with discovery
 
@@ -40,10 +40,11 @@ For a new integration, start with [Contracts v2 (beta)](https://getlago.com/docs
 
 1. Model customers with stable external identifiers from the calling system.
 2. For v1, set up billable metrics and a Plan with charges, then attach a Subscription and send events with `external_subscription_id`.
-3. For v2, configure Products, Rate Cards, Rates, and a Plan, then create a Contract and send events with `external_contract_id`. Verify effective dates and billing cadence before sending usage.
-4. Send usage events with a unique `transaction_id`; reuse the original transaction ID and timestamp when retrying the same logical event.
-5. Consume webhooks idempotently, tolerate retries and reordering, and retrieve current API state when the next action depends on it.
-6. Reconcile fees, invoices, credit notes, wallet balances, and payments before triggering accounting or collection workflows.
+3. For v2, configure Products, Rate Cards, Rates, and a Plan, then create a Contract and send events with `external_contract_id`.
+4. For both versions, verify effective dates and billing cadence before sending usage.
+5. Send usage events with a unique `transaction_id`; reuse the original transaction ID and timestamp when retrying the same logical event.
+6. Consume webhooks idempotently, tolerate retries and reordering, and retrieve current API state when the next action depends on it.
+7. Reconcile fees, invoices, credit notes, wallet balances, and payments before triggering accounting or collection workflows.
 
 ## Safety boundaries
 
