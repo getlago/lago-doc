@@ -31,6 +31,17 @@ Keep API keys server-side. Never ship them in client code or commit them to a re
 
 Most catalog and contract endpoints require the product catalog to be enabled on the organization. Each endpoint also checks the read or write permission of the API key on its resource. The requirement is stated on each endpoint page.
 
+## Confirm Contracts access
+
+Before building a new integration, use a key with `product:read` and call [List products](/v2/api-reference/products/list) with `GET /api/v2/products?limit=1` on your organization's API host. This request does not write data. A `200` response, including an empty list, confirms access to the catalog in that organization. It does not confirm write access. To build the integration, the key also needs write permission on the resources you create, such as `product`, `rate_card`, `plan`, `customer`, `contract` and `event`.
+
+- If the response is `403` with `code: "feature_unavailable"`, confirm the target organization. Ask your Lago Cloud contact, [request access](https://getlago.com/book-a-demo), or ask your self-hosted operator to confirm product catalog availability for the deployment and organization. Retry after access is confirmed.
+- If the response is `403` with `code: "read_action_not_allowed_for_product"`, the key lacks `product:read`. Permission is checked before the catalog, so this response says nothing about catalog access. Fix the key and retry.
+- If the response is `403` with `code: "organization_inactive"`, `"organization_deactivated"` or `"organization_pending_deletion"`, the key is valid but the organization is closed to API requests. Check the organization's status, then contact Lago support or your self-hosted operator.
+- For `401`, check the API key and region. A working v1 request alone does not confirm Contracts access.
+
+Follow [Your first invoice](/v2/guide/introduction/your-first-invoice) when access is confirmed. For a Subscriptions integration, use the [v1 API reference](/api-reference/intro).
+
 ## Conventions
 
 - **JSON bodies, wrapped by resource.** A create or update request wraps its fields in the resource key, for example `{"contract": {...}}`.
