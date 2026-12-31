@@ -184,7 +184,7 @@ Paging only changes which filter lines are returned. Rows, ranks, amounts and `t
 
 | Parameter | Description |
 | --- | --- |
-| `external_subscription_id` | Required. An active subscription of the customer. |
+| `external_subscription_id` | Required. An active or terminated subscription of the customer. Any other status returns a `404`. See [Terminated subscriptions and plan changes](#terminated-subscriptions-and-plan-changes). |
 | `group_by` | Required. The code of one entity. |
 | `filters[<code>][]` | Values to keep. Several values for one entity are combined with OR, several entities with AND. Up to 20 values per entity. |
 | `basis` | `units` (default) or `amount`. |
@@ -194,6 +194,16 @@ Paging only changes which filter lines are returned. Rows, ranks, amounts and `t
 | `split_filters_offset` | Index of the first filter to return, starting at 0. Defaults to 0. |
 | `search_term` | Keeps the values that match. |
 | `page`, `per_page` | Pagination. `per_page` defaults to 50, up to 100. |
+
+### Terminated subscriptions and plan changes
+
+Without dates, a terminated subscription returns its last billing period up to the termination, narrowed to about the last 31 days when the period is longer. A subscription terminated on the first day of a billing period returns the period that just ended.
+
+With dates, `to_datetime` is moved back to the termination when later. A `from_datetime` at or after the termination returns `invalid_date_range`.
+
+Several subscriptions can share an `external_subscription_id`, for example after a plan change. The active one is used, or the most recently terminated one when none is active. When you send `to_datetime`, only the subscriptions that started before it are considered, and `invalid_date_range` is returned when none did.
+
+One response covers one subscription. When the requested period crosses a plan change, only the usage of the newer subscription is returned, starting at the returned `from_datetime`. To get the earlier part, send a second request with `to_datetime` set to that value and `from_datetime` set to the start of the earlier part.
 
 </Tab>
 </Tabs>
