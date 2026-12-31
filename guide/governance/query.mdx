@@ -9,7 +9,7 @@ description: "Read a subscription's usage and spend per governance entity, in th
   Governance is available upon request only. Please [**contact us**](mailto:hello@getlago.com) to get access to this premium feature.
 </Info>
 
-Attributed usage is read per subscription, one level of the tree at a time. The default time range is the current billing period.
+Attributed usage is read per subscription, one level of the tree at a time. The default time range is the current billing period, or the last one of a terminated subscription.
 
 <Tabs>
 <Tab title="Dashboard">
@@ -205,6 +205,8 @@ Several subscriptions can share an `external_subscription_id`, for example after
 
 One response covers one subscription. When the requested period crosses a plan change, only the usage of the newer subscription is returned, starting at the returned `from_datetime`. To get the earlier part, send a second request with `to_datetime` set to that value and `from_datetime` set to the start of the earlier part.
 
+`charge_codes[]` and `split_charge_code` must exist in the plan of the subscription each request covers. Otherwise the request returns a `404`.
+
 </Tab>
 </Tabs>
 
@@ -218,7 +220,7 @@ For example, with a graduated price of \$1 for the first 1,000 units and \$0.50 
 
 ## Time range
 
-A query covers up to 31 days. By default, it reads the current billing period. Attributed usage is computed on demand from your events, and the cap keeps every query fast.
+A query covers up to 31 days. By default, it reads the current billing period, or the last one of a terminated subscription. Attributed usage is computed on demand from your events, and the cap keeps every query fast.
 
 For a quarterly or yearly billing period, the default view reads the last 31 days of the period. To cover a longer period, run one query per month and add the results.
 
