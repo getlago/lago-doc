@@ -1,0 +1,55 @@
+---
+title: "Migration to v1.60.0"
+description: "Lago v1.60.0 sends new requests to Okta and Microsoft Entra ID during SSO logins. Installs that filter outgoing traffic need to allow them."
+---
+
+Dear Lago Community, 👋
+
+We're writing to inform you about a change in Lago v1.60.0 that can need an action from self-hosted users:
+
+- **Okta and Microsoft Entra ID logins send new requests to the identity provider.** If you filter the outgoing traffic of your Lago API, allow the endpoints listed below.
+
+You have nothing to do if you don't use Okta or Microsoft Entra ID SSO, or if you don't filter outgoing traffic.
+
+# What are the changes?
+
+When a user logs in or accepts an invitation with Okta or Microsoft Entra ID, the Lago API now checks the ID token that the provider returns. The result is logged and does not change the login.
+
+For this check, the API reads two public documents of the provider over HTTPS: the discovery document and the signing keys. It keeps the discovery document for 1 hour and the keys for 24 hours, so most logins send no new request.
+
+# What should self-hosted users do?
+
+<Note>
+Cloud users do not need to follow these instructions.
+</Note>
+
+<Warning>
+If you're using a version below `v1.59.0`, please first follow the migration steps for [v1.59.0](/guide/migration/migration-to-v1.59.0).
+Only after completing those should you proceed to v1.60.0.
+</Warning>
+
+### 1. Allow the new endpoints
+
+Do this before you upgrade, and only if you filter the outgoing traffic of the Lago API.
+
+| Provider | Document | Endpoint |
+| --- | --- | --- |
+| Okta | Discovery | `https://<okta_host>/.well-known/openid-configuration` |
+| Okta | Keys | `https://<okta_host>/oauth2/v1/keys` |
+| Microsoft Entra ID | Discovery | `https://login.microsoftonline.com/<tenant_id>/v2.0/.well-known/openid-configuration` |
+| Microsoft Entra ID | Keys | `https://login.microsoftonline.com/<tenant_id>/discovery/v2.0/keys` |
+
+- `<okta_host>`: the host of your Okta integration in Lago, `<organization_name>.okta.com` by default.
+- `<tenant_id>`: the Directory (tenant) ID of your Microsoft Entra ID integration in Lago. If the integration has its own host, use it instead of `login.microsoftonline.com`.
+
+The API sends query parameters with these requests, so don't filter on the exact URL.
+
+These are the hosts that Lago already calls for the login. If your filter allows whole hosts, you usually have nothing to change. The address of the keys comes from the discovery document: check its `jwks_uri` field, as it can name another host.
+
+<Warning>
+If these endpoints are blocked, users can still log in, but each login waits up to 2 seconds. The API also logs a warning with the event `sso_provider_request_failed` each time.
+</Warning>
+
+### 2. Install Lago v1.60.0
+
+Follow the [update process](/guide/lago-self-hosted/update-instance#update-process).
