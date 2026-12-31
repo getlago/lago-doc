@@ -53,7 +53,7 @@ A draft stays draft until publication or cancellation. Saving an override, chang
 
 Draft creation requires `started_at`. For non-draft creation, omitting it defaults to now.
 
-For example, a draft with a January 5 start stays draft on January 6 if nobody publishes it. Publishing on January 3 would make it pending until January 5. Publishing on January 6 makes it active and keeps the original January 5 start. See [Billing timeline](/v2/guide/contracts/billing-timeline#publishing-and-the-start-date) for the scheduling implications.
+For example, a draft with a January 5 start stays draft on January 6 if nobody publishes it. Publishing on January 3 would make it pending until January 5. Publishing on January 6 makes it active and keeps the original January 5 start, unless it [replaces a Contract](/v2/guide/contracts/billing-timeline#replace-a-contract) that already billed that time. See [Billing timeline](/v2/guide/contracts/billing-timeline#publishing-and-the-start-date) for the scheduling implications.
 
 ## What each status allows
 
@@ -82,7 +82,7 @@ A pending or active Contract is already authorized. Repeating publication does n
 
 Each Contract has a required `code`, supplied at creation. Pass it as `contract_code` when selecting the record. Use `GET /contracts/{external_id}?contract_code={contract_code}` to retrieve that specific Contract, including after it has ended.
 
-After a Contract ends, a new Contract can use the same `external_id`. Only one draft, pending or active Contract can use it at a time, but several terminated or canceled Contracts can share it. A status alone does not identify which historical Contract you want.
+After a Contract ends, a new Contract can use the same `external_id`. Only one draft, pending or active Contract can use it at a time, but several terminated or canceled Contracts can share it. A status alone does not identify which historical Contract you want. To see how usage is split between the two, see [Replace a Contract](/v2/guide/contracts/billing-timeline#replace-a-contract).
 
 For example, these three Contracts can share `contract_example`:
 

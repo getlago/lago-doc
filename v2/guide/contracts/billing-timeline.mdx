@@ -18,9 +18,23 @@ The anchor defines a cycle boundary, not a payment date. `billing_timing` determ
 
 Timeline colors: purple for phase 1, amber for phase 2, blue for ongoing or inherited pricing, and gray for Contract boundaries.
 
+## Replace a Contract
+
+To replace a Contract, end it and create another one with the same `external_id`. Usage events match both Contracts through that ID, so Lago bills each event on the Contract that was in effect at the event's `timestamp`: before the replacement on the first one, from the replacement on the second one.
+
+If the new Contract's `started_at` falls in time that the earlier Contract already billed, Lago moves it to the end of that billing when the new Contract becomes active. The same applies when the new Contract replaces a Subscription.
+
+- `started_at` returns the moved date.
+- Billing cycles still align to the date you requested. If it is on another day, `billing_anchor_date` returns it.
+- Fixed fees are billed from the day of the replacement.
+
+For example, a Contract that started on December 1 ends on December 28 at 14:00. You create its replacement with `started_at` set to December 28 at 00:00. The replacement starts at 14:00, and usage sent that morning stays on the first Contract's invoice.
+
+If you delete the earlier Contract's final draft invoice, its usage is no longer billed. A replacement whose `started_at` covers that period bills it instead. Periods on invoices you did not delete stay billed on the earlier Contract.
+
 ## Publishing and the start date
 
-Publishing authorizes a draft Contract to bill using its saved terms. It does not reset `started_at`, the billing anchor or the phase sequence.
+Publishing authorizes a draft Contract to bill using its saved terms. It does not reset `started_at`, the billing anchor or the phase sequence. The start only moves when the draft [replaces a Contract](#replace-a-contract) that already billed that time.
 
 - **Publish before the start:** the Contract becomes `pending` and starts automatically at `started_at`.
 - **Publish when the start has arrived:** the Contract becomes `active`.
